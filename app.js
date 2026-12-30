@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.6.2';
+const VERSION = '0.7.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -18,6 +18,7 @@ const I = {
   left: svg('<path d="M15 5l-7 7 7 7"/>', 2.2), right: svg('<path d="M9 5l7 7-7 7"/>', 2.2), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   goal: svg('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/>'), box: svg('<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>'),
   data: svg('<path d="M7 20V5M3.500 8.500L7 5l3.500 3.500M17 4v15M13.500 15.500L17 19l3.500-3.500"/>'), info: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/>'),
+  reload: svg('<path d="M20 11a8 8 0 1 0-2.300 5.700M20 4v7h-7"/>'),
   chip: svg('<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3V6M4.500 12c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3"/>'), legend: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>'), copy: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'), torch: svg('<path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/>')
 };
 const chev = I.right.replace('<svg', '<svg class="chev"');
@@ -125,13 +126,13 @@ function viewStats() {
     ${T.chart(k, p.points, p.ticks, { ref, bad, max, fmt: n1, name: LBL[k] })}</section>`; }).join('')}</div>${zoo(p, kg)}`;
 }
 const eaten = (kg) => { const id = Z.FOR[ST.range], k = Z.KINDS[id], n = kg / k.kg, num = n < 0.1 ? n.toLocaleString('de-DE', { maximumSignificantDigits: 2 }) : n1(n); return { id, k, num, name: num === '1' ? k.one : k.many }; };
-// Gegessenes Gewicht in Tieren, darunter der Anteil an einem Blauwal
+// Gegessenes Gewicht in Tieren, darunter der Anteil an einem Elefanten. Bei Gesamt stehen nur Elefanten.
 function zoo(p, kg) {
   const { id, k, num } = eaten(kg), n = kg / k.kg, sig = (x) => x.toLocaleString('de-DE', { maximumSignificantDigits: 2 });
   const now = p.to >= today();
   const when = ST.range === 'all' ? 'insgesamt' : ST.range === 'week' ? (now ? 'diese Woche' : p.title.startsWith('Letzte') ? 'letzte Woche' : `in ${p.title}`) : ST.range === 'month' ? (now ? 'diesen Monat' : `im ${p.title}`) : now ? 'dieses Jahr' : `im Jahr ${p.title}`;
-  return `<section class="card zoo" id="zoo"><h2>Du hast ${when} ${num} ${num === '1' ? k.one : k.many} gegessen</h2><p class="small">${kg < 10 ? n1(kg) : n0(kg)} kg Essen und Trinken</p>${Z.herd(id, n)}
-  <h2>Das entspricht ${sig(kg / Z.WHALE * 100)} % von einem Blauwal</h2>${Z.whale(kg / Z.WHALE)}</section>`;
+  return `<section class="card zoo" id="zoo"><h2>Du hast ${when} ${num} ${num === '1' ? k.one : k.many} gegessen</h2><p class="small">${kg < 10 ? n1(kg) : n0(kg)} kg Essen und Trinken${id === 'elephant' && n < 1 ? `, das sind ${sig(n * 100)} % von einem Elefanten` : ''}</p>${id === 'elephant' ? '' : `${Z.herd(id, n)}
+  <h2>Das entspricht ${sig(kg / Z.KINDS.elephant.kg * 100)} % von einem Elefanten</h2>`}${Z.elephants(kg / Z.KINDS.elephant.kg)}</section>`;
 }
 // Wert ablesen: i = Punkt, null = Durchschnitt
 function readout(k, i) {
@@ -174,7 +175,8 @@ function viewHub() {
   ${hubRow('data', I.data, 'Import und Export', 'Datenbank teilen, Daten sichern')}
   ${hubRow('legend', I.legend, 'Legende', 'Farben und Zeichen erklärt')}
   ${hubRow('nerds', I.chip, 'Statistiken für Nerds', 'Speicherplatz und Datenbanken')}
-  ${hubRow('about', I.info, 'Über die App', 'Version ' + VERSION)}</div>`;
+  ${hubRow('about', I.info, 'Über die App', 'Version ' + VERSION)}
+  <button class="item" data-act="reload"><div class="ico">${I.reload}</div><div class="grow"><b>Neue Version laden</b><span>Holt sofort die neueste Version</span></div></button></div>`;
 }
 /* Statistiken für Nerds: Datenbanken und Speicherplatz */
 const DBS = () => ({
@@ -221,7 +223,12 @@ const legend = () => {
   ${li(line('#6a6a6a', '1 6'), 'Gepunktete Verbindung', 'Dazwischen liegen Tage ohne Einträge. Sie zählen nicht in den Durchschnitt.')}
   ${li(dot('#181818', T.GREEN), 'Hohler Punkt', 'Heute, der Tag läuft noch. Er zählt erst ab morgen in den Durchschnitt.')}</ul>
   <p style="margin-top:12px">Bei Jahr und langen Zeiträumen steht jeder Punkt für den Tagesdurchschnitt eines Monats. Tippe in ein Diagramm, um einzelne Werte abzulesen. Für alle Zeiträume gelten deine aktuellen Ziele.</p></section>
-  <section class="card"><h3>Tiere</h3><p>Verglichen wird das Gewicht von allem, was du eingetragen hast, auch Getränke (1 ml zählt als 1 g). Gerechnet wird mit 4,5 kg pro Katze, 75 kg pro Schaf, 700 kg pro Kuh und 150 Tonnen pro Blauwal. Sehr kleine Anteile sind etwas breiter gezeichnet, damit du sie siehst. Es gilt die Zahl darüber.</p></section>
+  <section class="card"><h3>Tiere</h3><p>Verglichen wird das Gewicht von allem, was du eingetragen hast, auch Getränke (1 ml zählt als 1 g). Von diesen ungefähren Gewichten geht die App aus:</p><ul class="leg beasts">
+  ${li(Z.icon('hare'), 'Feldhase, etwa 4 kg', 'Vergleich für die Woche.')}
+  ${li(Z.icon('beaver'), 'Biber, etwa 20 kg', 'Vergleich für den Monat.')}
+  ${li(Z.icon('bear'), 'Braunbär, etwa 200 kg', 'Vergleich für das Jahr.')}
+  ${li(Z.icon('elephant'), 'Elefant, etwa 6 Tonnen', 'Große Referenz in jedem Zeitraum, bei Gesamt das einzige Tier.')}
+  </ul><p style="margin-top:14px">Sehr kleine Anteile sind etwas breiter gezeichnet, damit du sie siehst. Es gilt die Zahl darüber.</p></section>
   <section class="card"><h3>Fehlende Angaben</h3><p>Bei manchen Produkten fehlen einzelne Werte, oft Ballaststoffe oder Salz. Sie zählen dann nicht mit, deine echte Summe ist also eher höher. Ergänzen kannst du sie unter „Meine Produkte“.</p></section>
   <section class="card"><h3>Zucker</h3><p>Die WHO-Grenze meint zugesetzten Zucker, Honig und Säfte. Die App kennt nur den Gesamtzucker, also auch den aus Obst und Milch. Viel Obst kann die Zahl deshalb gelb machen.</p></section></div>`;
 };
@@ -541,6 +548,7 @@ const A = {
   back() { history.back(); }, close: closeSheet,
   day(b) { const d = shift(S.date, Number(b.dataset.v)); if (d <= today()) { S.date = d; openMeals.clear(); render(); } }, today() { S.date = today(); openMeals.clear(); render(); },
   fold(b) { const m = b.dataset.v; openMeals.has(m) ? openMeals.delete(m) : openMeals.add(m); render(); $(`.mtog[data-v=${m}]`).focus({ preventScroll: true }); },
+  reload() { if (!navigator.onLine) return toast('Dafür brauchst du Internet'); location.reload(); },
   raw(b) { const r = dbRows[b.dataset.v]; sheet(head(r[0], 'Rohdaten') + `<pre class="raw">${esc(JSON.stringify(r[2], null, 2))}</pre>${S.page === 'db-products' ? `<div class="corner"><button class="btn del" data-act="del-raw" data-v="${esc(r[2].id)}">Löschen</button></div>` : ''}`); },
   'del-raw'(b) { b.disabled = true; form = { edit: b.dataset.v }; delProduct(); },
   zoo() { $('#zoo').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' }); },

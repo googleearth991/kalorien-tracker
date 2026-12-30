@@ -1,27 +1,36 @@
 // Gegessenes Gewicht in Tieren. Gewichte in kg sind gerundete Durchschnittswerte ausgewachsener Tiere.
-const A = '#ff7a1a', D = '#a8480a', K = '#181818';
-const CAT = `<path d="M47 57c9 1 14-6 11-13-1.500-4-6-3-5 .5 1 4-2 6-7 5" fill="none" stroke="${A}" stroke-width="5" stroke-linecap="round"/>
-<path d="M20 34c-6 8-8 17-6 25 .4 1.500 1.500 2 3 2h28c1.500 0 2.600-.5 3-2 2-8 0-17-6-25z" fill="${A}"/>
-<path d="M13 27 12.500 7.500c0-2 1.800-2.800 3.300-1.600L26 13.500c4-1 7-1 11 0L47.200 5.900c1.500-1.200 3.300-.4 3.300 1.600L50 27c0 9-8 14.500-18.500 14.500S13 36 13 27z" fill="${A}"/>
-<path d="M17 12.500 22.500 17 17.500 20zM46 12.500 40.500 17l5 3z" fill="${D}"/><circle cx="24" cy="26" r="2.600" fill="${K}"/><circle cx="39" cy="26" r="2.600" fill="${K}"/><path d="M29.500 31h4l-2 2.300z" fill="${K}"/>
-<path d="M31.500 33.300c-.5 2.400-3.500 2.700-4.500 1M31.500 33.300c.5 2.400 3.500 2.700 4.500 1M9 28l8 1M9 34l8-1.500M54 28l-8 1M54 34l-8-1.500" fill="none" stroke="${K}" stroke-width="1.300" stroke-linecap="round"/><path d="M26 61v-9M37 61v-9" stroke="${D}" stroke-width="1.800" stroke-linecap="round"/>`;
-const SHEEP = `<path d="M30 44v15M38 46v13M56 46v13M64 44v15" stroke="${D}" stroke-width="5" stroke-linecap="round"/>
-<g fill="${A}"><circle cx="29" cy="27" r="11"/><circle cx="40" cy="19" r="11"/><circle cx="54" cy="18" r="11"/><circle cx="66" cy="26" r="11"/><circle cx="68" cy="37" r="9"/><circle cx="57" cy="42" r="10"/><circle cx="42" cy="43" r="10"/><circle cx="30" cy="38" r="10"/><path d="M28 20h38v24H28z"/></g>
-<path d="M38 28c0 4 6 4 6 0M50 34c0 4 6 4 6 0M54 23c0 4 6 4 6 0" fill="none" stroke="${D}" stroke-width="1.800" stroke-linecap="round"/>
-<path d="M25 19c5-2 9 0 9 3s-5 4-9 2z" fill="${D}"/><path d="M9 30c2-8 7-13 13-13 5 0 7 4 6 10-1 8-6 14-12 14-5 0-8-5-7-11z" fill="${D}"/><path d="M15 18c1-6 9-8 13-4 3 3 0 7-4 6-4 1-8 1-9-2z" fill="${A}"/><circle cx="18" cy="26.500" r="1.900" fill="#fff"/><path d="M11 35c1.500 1.200 3 1.200 4.500.3" fill="none" stroke="#fff" stroke-width="1.200" stroke-linecap="round"/>`;
-const COW = `<path d="M104 24c7 4 5 18 7 27" fill="none" stroke="${A}" stroke-width="3" stroke-linecap="round"/><ellipse cx="111" cy="53" rx="2.800" ry="5" fill="${D}"/>
-<path d="M78 55c0 6 3 8 7 8s7-2 7-8z" fill="${D}"/><path d="M40 48h9v24a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2zM54 50h8v22a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2zM88 50h8v22a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2zM98 46h9v26a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2z" fill="${A}"/>
-<path d="M34 24c4-4 10-5 16-5h46c8 0 12 5 12 13v14c0 7-4 11-11 11H50c-10 0-16-6-17-14z" fill="${A}"/>
-<path d="M54 19h17c2 7-2 14-9 14s-10-7-8-14zM84 36c6-5 15-3 16 4s-7 11-13 9-7-9-3-13zM55 57c1-6 9-8 13-3l1 3zM39 72v-3h10v3a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2zM97 72v-3h10v3a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2z" fill="${D}"/>
-<path d="M17 13c-5-1-7-5-5-9 1 4 4 5 8 5zM31 13c5-1 7-5 5-9-1 4-4 5-8 5z" fill="#e8d9c8"/><path d="M12 16c-5-3-9-1-10 2 3 4 8 4 11 2zM36 16c5-3 9-1 10 2-3 4-8 4-11 2z" fill="${D}"/>
-<path d="M13 14c3-6 19-6 22 0 2 5 0 13-2 19-1 6-4 9-9 9s-8-3-9-9c-2-6-4-14-2-19z" fill="${A}"/><ellipse cx="24" cy="36" rx="10.500" ry="7.500" fill="#e8d9c8"/><circle cx="20" cy="35.500" r="1.500" fill="${K}"/><circle cx="28" cy="35.500" r="1.500" fill="${K}"/><path d="M20.500 39.500c2 1.500 5 1.500 7 0" fill="none" stroke="${K}" stroke-width="1.200" stroke-linecap="round"/><circle cx="18.500" cy="21" r="2.200" fill="${K}"/><circle cx="29.500" cy="21" r="2.200" fill="${K}"/>`;
+const A = '#ff7a1a', D = '#a8480a', K = '#181818', L = '#e8d9c8';
+const HARE = `<path d="M31 27C22 20 19 9 22 3c1-2 3-2 4 0 4 7 8 14 9 22z" fill="${D}"/><circle cx="70" cy="54" r="6" fill="${L}"/>
+<path d="M33 30c-4-9-3-20 2-26 1.500-1.600 3.500-1 4 1 2 8 2 17 0 25z" fill="${A}"/><path d="M35.500 25c-1.500-6-1-12 1-16 1 5 1 11 0 16z" fill="${D}"/>
+<path d="M36 34c14 0 32 6 34 22 1 7-3 10-9 10H27c-3 0-4-3-1-4l6-2c-4-8-3-18 4-26z" fill="${A}"/>
+<path d="M12 36c1-8 9-13 17-13 9 0 14 6 13 13-1 8-9 12-17 12-8 0-14-5-13-12z" fill="${A}"/>
+<path d="M44 63c-4-10 4-19 13-17" fill="none" stroke="${D}" stroke-width="2.200" stroke-linecap="round"/><path d="M42 66c0-3 3-5 7-5h13c4 0 5 5 1 5z" fill="${D}"/>
+<circle cx="26" cy="32.500" r="2.600" fill="${K}"/><path d="M11 36.500c0-2 3-3 4.500-1.500L13 38.500z" fill="${K}"/><path d="M14 41c2 1.600 4 1.600 6 .4M20 38l9-1M20 40.500l9 1.500" fill="none" stroke="${K}" stroke-width="1.200" stroke-linecap="round"/>`;
+const BEAVER = `<path d="M66 52c10-6 26-8 32-2 4 5 0 12-8 13-10 1-18-1-26-3z" fill="${D}"/><path d="M75 50l7 12M83 48l7 13M91 48l5 9M74 60l8-12M82 62l9-14M91 62l6-9" stroke="${K}" stroke-opacity=".45" stroke-width="1.300"/>
+<circle cx="35" cy="11" r="5" fill="${D}"/><path d="M30 28c16-6 40 4 43 24 1 8-3 12-10 12H31c-7 0-9-6-8-14z" fill="${A}"/>
+<path d="M8 25C9 14 18 8 28 8c11 0 18 7 18 17 0 9-8 15-19 15S7 34 8 25z" fill="${A}"/><path d="M12 35h7v6.500c0 1-.6 1.500-1.500 1.500h-4c-.9 0-1.500-.5-1.500-1.500z" fill="#fff"/><path d="M15.500 36v7" stroke="${K}" stroke-width=".9"/>
+<path d="M6 28c0-5 5-8 11-7 6 0 9 4 8 8-1 5-5 7-10 7s-9-3-9-8z" fill="${L}"/><path d="M6 25c1-4 8-4 9-1 0 3-4 5-6 4z" fill="${K}"/><circle cx="26" cy="19" r="2.500" fill="${K}"/>
+<path d="M28 45c-5 0-10 1-13 4M52 62c-5-9 1-18 10-17" fill="none" stroke="${D}" stroke-width="3" stroke-linecap="round"/><path d="M24 66c0-3 3-4 7-4h11c4 0 5 4 1 4zM50 66c0-3 3-4 7-4h9c4 0 5 4 1 4z" fill="${D}"/>`;
+const BEAR = `<path d="M46 50h15v24H48zM82 50h14l-1 24H83z" fill="${D}"/><circle cx="19" cy="15" r="5.500" fill="${D}"/>
+<path d="M28 20C36 8 50 5 60 10c10 3 26 0 37 7 10 6 13 17 12 29v25c0 2-1 3-3 3H93c-2 0-2-2-1-3l2-15c-12 4-26 4-38 1l-2 14c0 2-1 3-3 3H37c-2 0-2-2-1-3l1-19c-8-5-12-20-9-32z" fill="${A}"/>
+<circle cx="35" cy="13" r="6.500" fill="${A}"/><circle cx="35" cy="13" r="3" fill="${D}"/><path d="M12 28c1-10 9-15 18-15 11 0 18 8 17 18s-9 17-19 16c-10 0-17-9-16-19z" fill="${A}"/>
+<path d="M4 34c0-6 6-9 13-8 6 0 9 4 9 9 0 6-5 9-11 9S4 40 4 34z" fill="${L}"/><path d="M3 31c1-4 8-5 9-1 0 3-4 5-6 4-2 0-3-1-3-3z" fill="${K}"/><path d="M9 39c3 1.500 6 1 8-1" fill="none" stroke="${K}" stroke-width="1.300" stroke-linecap="round"/><circle cx="25" cy="24" r="2.300" fill="${K}"/>
+<path d="M40 74v-3M45 74v-3M96 74v-3M101 74v-3" stroke="${K}" stroke-width="1.300" stroke-linecap="round"/>`;
+// Der Elefant wird in Grau und in Orange gezeichnet, Schatten liegen deshalb halb durchsichtig darüber
+const ELE = (c) => `<path d="M184 48c8 8 9 22 7 34" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round"/><path d="M188 80h6l1 10h-8z" fill="${c}"/>
+<path d="M104 84h22v46h-20zM144 84h20v46h-18z" fill="${c}"/><path d="M104 84h22v46h-20zM144 84h20v46h-18z" fill="${K}" fill-opacity=".38"/>
+<path d="M66 28c20-14 76-18 100-4 18 10 22 28 21 50v53c0 2-1 3-3 3h-20c-2 0-3-1-3-3l-3-31c-16 5-36 5-50 0l-2 31c0 2-1 3-3 3H83c-2 0-3-1-3-3l-3-42z" fill="${c}"/>
+<path d="M28 44c0-18 14-30 32-30 20 0 32 14 32 32S78 78 60 78c-6 0-11-1-15-4-5 10-4 22-7 33-3 12-17 16-26 8-4-4 1-10 6-7 5 2 8 0 9-6 3-18-1-38 1-58z" fill="${c}"/>`;
+const ELE_TOP = `<path d="M66 24c16-8 36 0 38 20 1 18-10 36-22 38-11 1-19-13-21-28-1-12-1-25 5-30z" fill="${K}" fill-opacity=".3"/><circle cx="45" cy="42" r="3.200" fill="${K}"/><path d="M46 68c-2 9-10 15-21 14-2 0-2-3 0-3 7-1 11-6 12-13z" fill="#f3ead9"/>
+<path d="M29 88h10M28 97h11" stroke="${K}" stroke-opacity=".4" stroke-width="1.800" stroke-linecap="round"/><path d="M85 129v-4M91 129v-4M97 129v-4M168 129v-4M174 129v-4M180 129v-4" stroke="${K}" stroke-opacity=".6" stroke-width="2" stroke-linecap="round"/>`;
+// one und many stehen im Akkusativ: „Du hast 1 Feldhasen gegessen“
 export const KINDS = {
-  cat: { kg: 4.5, one: 'Katze', many: 'Katzen', per: 5, box: '7 0 57 64', art: CAT },
-  sheep: { kg: 75, one: 'Schaf', many: 'Schafe', per: 3, box: '7 4 74 60', art: SHEEP },
-  cow: { kg: 700, one: 'Kuh', many: 'Kühe', per: 2, box: '1 2 115 74', art: COW }
+  hare: { kg: 4, one: 'Feldhasen', many: 'Feldhasen', per: 5, box: '9 0 69 68', art: HARE },
+  beaver: { kg: 20, one: 'Biber', many: 'Biber', per: 3, box: '4 4 98 64', art: BEAVER },
+  bear: { kg: 200, one: 'Braunbären', many: 'Braunbären', per: 3, box: '1 4 111 72', art: BEAR },
+  elephant: { kg: 6000, one: 'Elefanten', many: 'Elefanten', per: 1, box: '4 8 194 124', art: ELE(A) + ELE_TOP }
 };
-export const FOR = { week: 'cat', month: 'sheep', year: 'cow', all: 'cow' };
-export const WHALE = 150000; // kg
+export const FOR = { week: 'hare', month: 'beaver', year: 'bear', all: 'elephant' };
 // Ganze Tiere und zuletzt der angebrochene Rest, z. B. 2,25 -> [1, 1, 0.25]
 export const parts = (n) => { const w = Math.floor(n + 1e-9), r = n - w; return [...Array(w).fill(1), ...(r > 0.005 || !w ? [r] : [])]; };
 // Ein ganzes Tier als kleines Symbol
@@ -30,13 +39,8 @@ export function herd(kind, n) {
   const k = KINDS[kind], [x, y, w, h] = k.box.split(' ').map(Number);
   return `<div class="herd" style="grid-template-columns:repeat(${k.per},1fr)" aria-hidden="true">${parts(n).map((p, i) => `<svg viewBox="${k.box}">${p < 1 ? `<clipPath id="cut-${kind}-${i}"><rect x="${x}" y="${y}" width="${(w * Math.max(0.12, p)).toFixed(2)}" height="${h}"/></clipPath><g clip-path="url(#cut-${kind}-${i})">${k.art}</g>` : k.art}</svg>`).join('')}</div>`;
 }
-const BODY = 'M6 62C4 44 26 30 66 26c44-4 92 2 132 14 24 7 44 11 62 11 10-1 18-8 24-19 3-5 9-3 9 3 0 8-2 14-6 19 8 2 15 7 19 14 3 5-1 9-6 7-12-5-24-9-37-9-30 4-52 14-82 22-44 11-104 12-142 0C18 81 8 74 6 62z';
-export function whale(share) {
-  const w = Math.min(302, Math.max(2.5, 302 * share)); // unter 1 % bleibt ein schmaler Streifen sichtbar
-  const shape = (c) => `<path d="${BODY}" fill="${c}"/><path d="M190 46c8-10 15-17 24-17-3 7-1 14 9 24z" fill="${c}"/>`;
-  return `<svg class="whale" viewBox="0 14 316 88" role="img" aria-label="Blauwal, zu ${(share * 100).toLocaleString('de-DE', { maximumSignificantDigits: 2 })} Prozent gefüllt"><clipPath id="ate"><rect x="5" y="0" width="${w.toFixed(2)}" height="110"/></clipPath>
-  ${shape('#6b6b6b')}<g clip-path="url(#ate)">${shape(A)}</g>
-  <path d="M8 64c24 5 50 5 74 1" fill="none" stroke="${K}" stroke-width="2.200" stroke-linecap="round"/><circle cx="84" cy="57" r="3" fill="${K}"/>
-  <path d="M18 73c30 5 66 5 98 0M26 80c30 5 62 5 92-1M40 87c24 3 50 3 74-2" fill="none" stroke="${K}" stroke-opacity=".55" stroke-width="1.600" stroke-linecap="round"/>
-  <path d="M112 66c8 2 18 12 26 25 2 4-1 6-5 4-13-6-24-16-27-25-1-3 2-5 6-4z" fill="${K}" fill-opacity=".45"/></svg>`;
+// Graue Elefanten, die sich von links orange füllen. Ist einer voll, beginnt der nächste.
+export function elephants(n) {
+  const all = parts(n), [x, y, w, h] = KINDS.elephant.box.split(' ').map(Number);
+  return `<div class="giant" style="grid-template-columns:repeat(${Math.min(2, all.length)},1fr)" role="img" aria-label="${n.toLocaleString('de-DE', { maximumSignificantDigits: 2 })} Elefanten">${all.map((p, i) => `<svg viewBox="${KINDS.elephant.box}"><clipPath id="ate-${i}"><rect x="${x}" y="${y}" width="${(w * Math.max(0.05, p)).toFixed(2)}" height="${h}"/></clipPath>${ELE('#6b6b6b')}<g clip-path="url(#ate-${i})">${ELE(A)}</g>${ELE_TOP}</svg>`).join('')}</div>`;
 }
