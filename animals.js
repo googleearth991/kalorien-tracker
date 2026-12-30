@@ -1,5 +1,5 @@
 // Gegessenes Gewicht in Tieren. Gewichte in kg sind gerundete Durchschnittswerte ausgewachsener Tiere.
-const A = '#ff7a1a', D = '#a8480a', K = '#181818', L = '#e8d9c8';
+const A = 'var(--accent)', D = 'var(--accent-dark)', K = '#181818', L = '#e8d9c8';
 const HARE = `<path d="M31 27C22 20 19 9 22 3c1-2 3-2 4 0 4 7 8 14 9 22z" fill="${D}"/><circle cx="70" cy="54" r="6" fill="${L}"/>
 <path d="M33 30c-4-9-3-20 2-26 1.500-1.600 3.500-1 4 1 2 8 2 17 0 25z" fill="${A}"/><path d="M35.500 25c-1.500-6-1-12 1-16 1 5 1 11 0 16z" fill="${D}"/>
 <path d="M36 34c14 0 32 6 34 22 1 7-3 10-9 10H27c-3 0-4-3-1-4l6-2c-4-8-3-18 4-26z" fill="${A}"/>

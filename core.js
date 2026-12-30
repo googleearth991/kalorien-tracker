@@ -153,9 +153,9 @@ export function whoGoals(g) {
 // Leisten auf der Erfassen-Seite, [Minimum, Maximum]: Protein hat beides, Ballaststoffe nur ein Minimum, alle anderen nur ein Maximum.
 export const BARS = ['p', 'c', 'f', 'fb', 's', 'sf', 'sa'];
 export const barRange = (k, g) => k === 'p' ? [Math.min(g.pmin ?? g.p, g.p), g.p] : k === 'fb' ? [g.fb, null] : [null, g[k]];
-// Lage in Prozent der Breite. Rechts bleibt Platz, damit man ein Überschreiten sieht.
+// Lage in Prozent der Breite. Protein ist genau beim Maximum voll, sonst bleibt rechts Platz, damit man ein Überschreiten sieht.
 export function nutBar(k, v, g) {
-  const [min, max] = barRange(k, g), at = (x) => Math.min(100, Math.max(0, x / ((max ?? min) * 1.3) * 100)), r = (x) => k === 'sa' ? Math.round(x * 10) / 10 : Math.round(x), over = max !== null && r(v) > r(max);
+  const [min, max] = barRange(k, g), at = (x) => Math.min(100, Math.max(0, x / (k === 'p' ? max : (max ?? min) * 1.3) * 100)), r = (x) => k === 'sa' ? Math.round(x * 10) / 10 : Math.round(x), over = max !== null && r(v) > r(max);
   const color = min === null ? (over ? 'red' : v >= 0.9 * max ? 'yellow' : 'green') : over ? 'yellow' : r(v) >= r(min) ? 'green' : v >= 0.7 * min ? 'yellow' : 'red';
   const say = over ? 'over' : min === null ? 'left' : r(v) >= r(min) ? 'in' : 'under';
   return { min, max, color, say, at: at(v), from: min === null ? null : at(min), to: max === null ? 100 : at(max), diff: Math.abs(r(say === 'under' || max === null ? min : max) - r(v)) };
