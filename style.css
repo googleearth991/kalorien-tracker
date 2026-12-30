@@ -125,3 +125,4 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:34px;background
 .hub-head .h1{font-size:25px}
 .zoo{margin-top:10px}.zoo h2{font-size:18px;font-weight:800;letter-spacing:-.3px;line-height:1.3}.herd{display:grid;gap:12px 10px;margin:16px 0 26px}.herd svg{display:block;width:100%}.whale{display:block;width:100%;margin:14px 0 4px}
 @media (max-width:400px){.pills{gap:6px}.pills button{padding:0 15px}.day .d,.day button.d{font-size:18px}}
+.corner{position:sticky;bottom:0;display:flex;justify-content:flex-end}.btn.del{background:var(--bad);color:#000}

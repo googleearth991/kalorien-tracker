@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.6.0';
+const VERSION = '0.6.1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -542,7 +542,8 @@ const A = {
   back() { history.back(); }, close: closeSheet,
   day(b) { const d = shift(S.date, Number(b.dataset.v)); if (d <= today()) { S.date = d; openMeals.clear(); render(); } }, today() { S.date = today(); openMeals.clear(); render(); },
   fold(b) { const m = b.dataset.v; openMeals.has(m) ? openMeals.delete(m) : openMeals.add(m); render(); $(`.mtog[data-v=${m}]`).focus({ preventScroll: true }); },
-  raw(b) { const r = dbRows[b.dataset.v]; sheet(head(r[0], 'Rohdaten') + `<pre class="raw">${esc(JSON.stringify(r[2], null, 2))}</pre>`); },
+  raw(b) { const r = dbRows[b.dataset.v]; sheet(head(r[0], 'Rohdaten') + `<pre class="raw">${esc(JSON.stringify(r[2], null, 2))}</pre>${S.page === 'db-products' ? `<div class="corner"><button class="btn del" data-act="del-raw" data-v="${esc(r[2].id)}">Löschen</button></div>` : ''}`); },
+  'del-raw'(b) { b.disabled = true; form = { edit: b.dataset.v }; delProduct(); },
   zoo() { $('#zoo').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' }); },
   'st-range'(b) { ST.range = b.dataset.v; ST.at = null; render(); $(`.pills [data-v=${ST.range}]`).focus({ preventScroll: true }); },
   'st-move'(b) { ST.at = T.move(ST.range, ST.at || today(), Number(b.dataset.v)); render(); }, 'st-now'() { ST.at = null; render(); },
