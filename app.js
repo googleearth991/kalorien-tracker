@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.8.1';
+const VERSION = '0.8.2';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -176,7 +176,8 @@ function viewHub() {
   ${hubRow('legend', I.legend, 'Legende', 'Farben und Zeichen erklärt')}
   ${hubRow('nerds', I.chip, 'Statistiken für Nerds', 'Speicherplatz und Datenbanken')}
   ${hubRow('about', I.info, 'Über die App', 'Version ' + VERSION)}
-  <button class="item" data-act="reload"><div class="ico">${I.reload}</div><div class="grow"><b>Neue Version laden</b><span>Holt sofort die neueste Version</span></div></button></div>`;
+  <button class="item" data-act="reload"><div class="ico">${I.reload}</div><div class="grow"><b>Neue Version laden</b><span>Holt sofort die neueste Version</span></div></button></div>
+  <p class="foot">Hinweis: Daten werden lokal auf dem Handy gespeichert, nicht in der Cloud.</p>`;
 }
 /* Statistiken für Nerds: Datenbanken und Speicherplatz */
 const DBS = () => ({
