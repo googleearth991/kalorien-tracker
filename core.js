@@ -150,15 +150,15 @@ export function whoGoals(g) {
 }
 // Aktivitäten pro Woche: Stelle 0 bis 7, Stelle 8 heißt „7+“. Gleichmäßig von 1,2 (kein Sport) bis 1,9 (täglich und mehr).
 // Die früheren Stufen 1,2 / 1,375 / 1,55 / 1,725 liegen genau auf 0, 2, 4 und 6, alte Profile passen also weiter.
-// Leisten auf der Erfassen-Seite. Nur Protein hat einen Zielbereich, bei den anderen gilt das Tagesziel als Maximum.
+// Leisten auf der Erfassen-Seite, [Minimum, Maximum]: Protein hat beides, Ballaststoffe nur ein Minimum, Kohlenhydrate und Fett nur ein Maximum.
 export const BARS = ['p', 'c', 'f', 'fb'];
-export const barRange = (k, g) => k === 'p' ? [Math.min(g.pmin ?? g.p, g.p), g.p] : [null, g[k]];
+export const barRange = (k, g) => k === 'p' ? [Math.min(g.pmin ?? g.p, g.p), g.p] : k === 'fb' ? [g.fb, null] : [null, g[k]];
 // Lage in Prozent der Breite. Rechts bleibt Platz, damit man ein Überschreiten sieht.
 export function nutBar(k, v, g) {
-  const [min, max] = barRange(k, g), at = (x) => Math.min(100, Math.max(0, x / (max * 1.3) * 100)), r = Math.round, over = r(v) > r(max);
+  const [min, max] = barRange(k, g), at = (x) => Math.min(100, Math.max(0, x / ((max ?? min) * 1.3) * 100)), r = Math.round, over = max !== null && r(v) > r(max);
   const color = min === null ? (over ? 'red' : v >= 0.9 * max ? 'yellow' : 'green') : over ? 'yellow' : r(v) >= r(min) ? 'green' : v >= 0.7 * min ? 'yellow' : 'red';
   const say = over ? 'over' : min === null ? 'left' : r(v) >= r(min) ? 'in' : 'under';
-  return { min, max, color, say, at: at(v), from: min === null ? null : at(min), to: at(max), diff: Math.abs(r(say === 'under' ? min : max) - r(v)) };
+  return { min, max, color, say, at: at(v), from: min === null ? null : at(min), to: max === null ? 100 : at(max), diff: Math.abs(r(say === 'under' || max === null ? min : max) - r(v)) };
 }
 export const ACT = Array.from({ length: 9 }, (_, i) => Math.round((1.2 + 0.0875 * i) * 10000) / 10000);
 export const times = (act) => { const i = ACT.indexOf(Number(act)); return i < 0 ? 2 : i; };

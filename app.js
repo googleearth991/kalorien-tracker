@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.9.0';
+const VERSION = '0.9.1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -76,10 +76,10 @@ const fmt = (k, x) => k === 'sa' ? n1(x) : n0(x);
 const bar = (v, g) => `<div class="track"><i class="${v > g ? 'over' : pct(v, g) >= 90 ? 'near' : ''}" style="width:${Math.min(100, pct(v, g))}%"></i></div>`;
 const barsOn = () => C.BARS.filter((k) => S.settings?.bars?.[k] === true); // ab Werk alle aus
 function nutRow(k, v, g) {
-  const b = C.nutBar(k, v, g), zone = b.min !== null, short = { under: `noch ${n0(b.diff)} g bis Min.`, left: `noch ${n0(b.diff)} g bis Max.`, in: 'im Zielbereich', over: `${n0(b.diff)} g über Max.` }[b.say];
-  return `<div class="nut" role="img" aria-label="${LBL[k]} ${n0(v)} g, ${short.replace('Min.', 'zum Minimum').replace('bis Max.', 'bis zum Maximum').replace('über Max.', 'über dem Maximum')}. ${zone ? `Minimum ${n0(b.min)} g, ` : ''}Maximum ${n0(b.max)} g"><div class="row between"><span><b>${n0(v)} g</b> ${LBL[k]}</span><span class="small sub">${short}</span></div>
-  <div class="pbar"><div class="track">${zone ? `<u style="left:${b.from}%;width:${b.to - b.from}%"></u>` : ''}<i class="${b.color}" style="width:${b.at}%"></i></div>${zone ? `<s style="left:${b.from}%"></s>` : ''}<s style="left:${b.to}%"></s></div>
-  <div class="plab">${zone ? `<span style="right:${100 - b.from}%">Min. ${n0(b.min)}</span>` : ''}<span style="left:${b.to}%">Max. ${n0(b.max)}</span></div></div>`;
+  const b = C.nutBar(k, v, g), zone = b.min !== null, short = { under: `noch ${n0(b.diff)} g bis Min.`, left: `noch ${n0(b.diff)} g bis Max.`, in: b.max === null ? 'Minimum erreicht' : 'im Zielbereich', over: `${n0(b.diff)} g über Max.` }[b.say];
+  return `<div class="nut" role="img" aria-label="${LBL[k]} ${n0(v)} g, ${short.replace('Min.', 'zum Minimum').replace('bis Max.', 'bis zum Maximum').replace('über Max.', 'über dem Maximum')}. ${[zone && `Minimum ${n0(b.min)} g`, b.max !== null && `Maximum ${n0(b.max)} g`].filter(Boolean).join(', ')}"><div class="row between"><span><b>${n0(v)} g</b> ${LBL[k]}</span><span class="small sub">${short}</span></div>
+  <div class="pbar"><div class="track">${zone ? `<u style="left:${b.from}%;width:${b.to - b.from}%"></u>` : ''}<i class="${b.color}" style="width:${b.at}%"></i></div>${zone ? `<s style="left:${b.from}%"></s>` : ''}${b.max === null ? '' : `<s style="left:${b.to}%"></s>`}</div>
+  <div class="plab">${zone ? `<span style="right:${100 - b.from}%">Min. ${n0(b.min)}</span>` : ''}${b.max === null ? '' : `<span style="left:${b.to}%">Max. ${n0(b.max)}</span>`}</div></div>`;
 }
 function entryRow(e, act) {
   const x = C.scale(e.n, e.amount);
@@ -172,7 +172,7 @@ function viewHub() {
     <section class="card"><h3>Meine Daten</h3><p>${n0(S.entries.size)} Tagebuch-Einträge, dazu Ziele und Produkte. Als Sicherung oder für ein neues Handy. Vorhandenes wird beim Import nie überschrieben.</p><div class="two"><button class="btn" data-act="export" data-v="all">Exportieren</button><button class="btn" data-act="import">Importieren</button></div></section>
     <p class="note">Alles liegt nur auf diesem Gerät. Löschst du die Browserdaten oder verlierst das Handy, ist es ohne Export weg.</p></div>`;
   if (S.page === 'settings') return hubHead('Einstellungen') + `<p class="sub small" style="margin-bottom:10px">Leisten beim Erfassen, untereinander unter den Kalorien.</p>
-    <div class="list">${C.BARS.map((k) => { const [lo, hi] = C.barRange(k, goals()); return `<button class="item" role="switch" aria-checked="${barsOn().includes(k)}" data-act="set-bar" data-v="${k}"><div class="grow"><b>${LBL[k]}</b><span>${lo === null ? `Höchstens ${n0(hi)} g` : `Zielbereich ${n0(lo)} bis ${n0(hi)} g`}</span></div><span class="switch" aria-hidden="true"></span></button>`; }).join('')}</div>
+    <div class="list">${C.BARS.map((k) => { const [lo, hi] = C.barRange(k, goals()); return `<button class="item" role="switch" aria-checked="${barsOn().includes(k)}" data-act="set-bar" data-v="${k}"><div class="grow"><b>${LBL[k]}</b><span>${hi === null ? `Mindestens ${n0(lo)} g` : lo === null ? `Höchstens ${n0(hi)} g` : `Zielbereich ${n0(lo)} bis ${n0(hi)} g`}</span></div><span class="switch" aria-hidden="true"></span></button>`; }).join('')}</div>
     <p class="foot">Die Werte richten sich nach deinen Tageszielen.</p>`;
   if (S.page === 'legend') return hubHead('Legende') + legend();
   if (S.page === 'nerds') return hubHead('Statistiken für Nerds') + nerds();
@@ -229,9 +229,12 @@ const legend = () => {
   <section class="card"><h3>Protein-Leiste</h3><ul class="leg">
   ${li(line(T.RED), 'Rot', 'Unter 70 % des Minimums.')}${li(line('#f5c451'), 'Gelb', 'Ab 70 % des Minimums, oder über dem Maximum.')}${li(line(T.GREEN), 'Grün', 'Im Zielbereich.')}
   ${li(line('#b3b3b3', '4 6'), 'Gestrichelte Striche', 'Links „Protein mindestens“, rechts „Protein“ aus deinen Tageszielen.')}</ul></section>
-  <section class="card"><h3>Leisten für Kohlenhydrate, Fett und Ballaststoffe</h3><ul class="leg">
+  <section class="card"><h3>Leisten für Kohlenhydrate und Fett</h3><ul class="leg">
   ${li(line(T.GREEN), 'Grün', 'Unter 90 % des Maximums.')}${li(line('#f5c451'), 'Gelb', '90 bis 100 % des Maximums.')}${li(line(T.RED), 'Rot', 'Über dem Maximum.')}
   ${li(line('#b3b3b3', '4 6'), 'Gestrichelter Strich', 'Das Maximum, also dein Tagesziel.')}</ul>
+  </section>
+  <section class="card"><h3>Ballaststoff-Leiste</h3><ul class="leg">
+  ${li(line(T.RED), 'Rot', 'Unter 70 % des Minimums.')}${li(line('#f5c451'), 'Gelb', 'Ab 70 % des Minimums.')}${li(line(T.GREEN), 'Grün', 'Minimum erreicht. Mehr ist hier gut, ein Maximum gibt es nicht.')}</ul>
   <p style="margin-top:12px">Alle Leisten kannst du unter Einstellungen ein- und ausschalten.</p></section>
   <section class="card"><h3>Netzdiagramm</h3><ul class="leg">
   ${li(num('#fff', '80 %'), 'Weiße Zahl', 'So viel vom Tagesziel hast du erreicht. Der äußere Ring sind 100 %.')}
