@@ -1,5 +1,7 @@
 // Rechenkern ohne Oberfläche: Barcodes, Produktprüfung, KI-Antwort, Import, Ziele.
 export const NUTS = ['kcal', 'p', 'f', 'c', 's'];
+export const MORE = ['fb', 'sf', 'sa']; // Ballaststoffe, gesättigte Fettsäuren, Salz: dürfen fehlen
+export const ALL = [...NUTS, ...MORE];
 
 export function norm(s) {
   return String(s ?? '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -40,21 +42,23 @@ export function cleanProduct(raw) {
   const pick = (...k) => { for (const x of k) if (src[x] !== undefined && src[x] !== null && src[x] !== '') return num(src[x]); return null; };
   const n = {
     kcal: pick('kcal', 'kalorien'), p: pick('p', 'eiweiss', 'eiweiß', 'protein'), f: pick('f', 'fett'),
-    c: pick('c', 'kohlenhydrate'), s: pick('s', 'zucker')
+    c: pick('c', 'kohlenhydrate'), s: pick('s', 'zucker'),
+    fb: pick('fb', 'ballaststoffe'), sf: pick('sf', 'gesaettigte_fettsaeuren', 'gesättigte_fettsäuren'), sa: pick('sa', 'salz')
   };
   const name = text(raw.name, 80), brand = text(raw.brand ?? raw.marke, 60);
   const eanRaw = raw.ean ?? raw.barcode, ean = cleanEan(eanRaw);
   if (eanRaw && !ean) warnings.push('Der Barcode ist ungültig (Prüfziffer passt nicht).');
   if (!norm(name)) errors.push('Name fehlt');
-  const label = { kcal: 'Kalorien', p: 'Eiweiß', f: 'Fett', c: 'Kohlenhydrate', s: 'Zucker' };
-  for (const k of NUTS) {
-    if (n[k] === null) { if (k === 's') warnings.push('Zucker ist nicht angegeben.'); else errors.push(label[k] + ' fehlt'); continue; }
+  const label = { kcal: 'Kalorien', p: 'Eiweiß', f: 'Fett', c: 'Kohlenhydrate', s: 'Zucker', fb: 'Ballaststoffe', sf: 'Gesättigte Fettsäuren', sa: 'Salz' };
+  for (const k of ALL) {
+    if (n[k] === null) { if (MORE.includes(k)) continue; if (k === 's') warnings.push('Zucker ist nicht angegeben.'); else errors.push(label[k] + ' fehlt'); continue; }
     if (n[k] < 0 || n[k] > (k === 'kcal' ? 950 : 100)) errors.push(label[k] + ' pro 100 ist unmöglich');
-    n[k] = r1(n[k]);
+    n[k] = k === 'sa' ? Math.round(n[k] * 100) / 100 : r1(n[k]);
   }
   if (!errors.length) {
     if (n.p + n.f + n.c > 105) errors.push('Eiweiß, Fett und Kohlenhydrate ergeben über 100 g');
     if (n.s !== null && n.s > n.c + 0.5) errors.push('Zucker ist höher als Kohlenhydrate');
+    if (n.sf !== null && n.sf > n.f + 0.5) errors.push('Gesättigte Fettsäuren sind höher als Fett');
     const est = 4 * n.p + 4 * n.c + 9 * n.f;
     if (Math.abs(est - n.kcal) > Math.max(40, 0.25 * est)) warnings.push('Kalorien passen nicht gut zu den Nährwerten. Bitte prüfen, ob kcal statt kJ und die Spalte „pro 100“ gemeint ist.');
   }
@@ -95,7 +99,7 @@ export function fromOff(p, ean) {
   return {
     ean, name: p.product_name_de || p.product_name || '', brand: String(p.brands || '').split(',')[0],
     unit: /\d\s*(ml|cl|dl|l)\b/i.test(p.quantity || '') ? 'ml' : 'g', portion, portionName: portion ? '1 Portion' : '',
-    n: { kcal, p: g('proteins'), f: g('fat'), c: g('carbohydrates'), s: g('sugars') }, src: 'off'
+    n: { kcal, p: g('proteins'), f: g('fat'), c: g('carbohydrates'), s: g('sugars'), fb: g('fiber'), sf: g('saturated-fat'), sa: g('salt') }, src: 'off'
   };
 }
 
@@ -112,36 +116,38 @@ export function mergeProducts(existingIds, list) {
   return { add, skipped, invalid };
 }
 
-export const MEALS = [['fr', 'Frühstück'], ['mi', 'Mittagessen'], ['ab', 'Abendessen'], ['sn', 'Snacks']];
+export const MEALS = [['fr', 'Frühstück'], ['mi', 'Mittagessen'], ['ab', 'Abendessen'], ['sn', 'Zwischenmahlzeiten']];
 export function cleanEntry(e) {
   if (!e || typeof e !== 'object' || !/^[\w-]{4,64}$/.test(e.id) || !/^\d{4}-\d{2}-\d{2}$/.test(e.date)) return null;
   const amount = num(e.amount), name = text(e.name, 80);
   if (!(amount > 0 && amount <= 10000) || !name || !e.n) return null;
   const n = {};
-  for (const k of NUTS) { const v = num(e.n[k]); if (v === null && k !== 's') return null; if (v !== null && (v < 0 || v > 950)) return null; n[k] = v; }
+  for (const k of ALL) { const v = num(e.n[k]); if (v === null && !['s', ...MORE].includes(k)) return null; if (v !== null && (v < 0 || v > 950)) return null; n[k] = v; }
   return { id: e.id, date: e.date, meal: MEALS.some((m) => m[0] === e.meal) ? e.meal : 'sn', pid: text(e.pid, 200), name, brand: text(e.brand, 60), amount, unit: e.unit === 'ml' ? 'ml' : 'g', n, at: num(e.at) || 0, count: num(e.count) > 0 ? num(e.count) : null, piece: text(e.piece, 30) };
 }
 const PL = { Scheibe: 'Scheiben', Portion: 'Portionen', Glas: 'Gläser', Kugel: 'Kugeln', Flasche: 'Flaschen', Dose: 'Dosen', Tasse: 'Tassen', Schale: 'Schalen', Pizza: 'Pizzen', Zehe: 'Zehen', Stange: 'Stangen', Filet: 'Filets', Packung: 'Packungen' };
 export const plural = (l, n) => n === 1 ? l : PL[l] || (/^\d/.test(l) ? '× ' + l : l);
-export const scale = (n, amount) => Object.fromEntries(NUTS.map((k) => [k, (n[k] ?? 0) * amount / 100]));
+export const scale = (n, amount) => Object.fromEntries(ALL.map((k) => [k, (n[k] ?? 0) * amount / 100]));
 export function sum(entries) {
-  const t = { kcal: 0, p: 0, f: 0, c: 0, s: 0 };
-  for (const e of entries) { const x = scale(e.n, e.amount); for (const k of NUTS) t[k] += x[k]; }
+  const t = Object.fromEntries(ALL.map((k) => [k, 0]));
+  for (const e of entries) { const x = scale(e.n, e.amount); for (const k of ALL) t[k] += x[k]; }
   return t;
 }
 
 // Referenzmengen der EU für einen durchschnittlichen Erwachsenen
 export const DEFAULT_GOALS = { kcal: 2000, p: 50, f: 70, c: 260, s: 90 };
+// Ballaststoffe 30 g (DGE), Salz höchstens 6 g, gesättigte Fettsäuren höchstens 20 g je 2000 kcal (EU-Referenzmenge)
+export const moreGoals = (kcal) => ({ fb: 30, sf: Math.round(kcal / 100), sa: 6 });
 export const ACT = [[1.2, 'Kaum aktiv, überwiegend sitzend'], [1.375, 'Leicht aktiv, 1–3× Sport pro Woche'], [1.55, 'Aktiv, 3–5× Sport pro Woche'], [1.725, 'Sehr aktiv, fast täglich Sport']];
-export const AIMS = [['cut', 'Abnehmen', -400], ['keep', 'Halten', 0], ['bulk', 'Aufbauen', 250]];
-// Mifflin-St.-Jeor-Formel, Protein 1,8 g/kg, Fett 0,9 g/kg, Rest Kohlenhydrate, Zucker 18 % der Energie (wie EU-Referenzmenge)
+export const AIMS = [['cut', 'Abnehmen', -400, 1.8], ['keep', 'Gewicht halten', 0, 1.8], ['bulk', 'Muskelaufbau', 300, 2]]; // kcal, Protein g/kg
+// Mifflin-St.-Jeor-Formel, Protein je nach Ziel, Fett 0,9 g/kg, Rest Kohlenhydrate, Zucker 18 % der Energie (wie EU-Referenzmenge)
 export function calcGoals({ sex, weight, height, age, act, aim }) {
   const bmr = 10 * weight + 6.25 * height - 5 * age + (sex === 'm' ? 5 : -161);
-  const tdee = bmr * act, delta = AIMS.find((a) => a[0] === aim)[2];
+  const tdee = bmr * act, [, , delta, prot] = AIMS.find((a) => a[0] === aim);
   const floor = sex === 'm' ? 1500 : 1200;
   const kcal = Math.round(Math.max(delta < 0 ? Math.min(floor, tdee) : 0, tdee + delta) / 10) * 10;
-  const p = Math.round(1.8 * weight), f = Math.round(Math.min(0.9 * weight, kcal * 0.35 / 9));
-  return { tdee: Math.round(tdee), goals: { kcal, p, f, c: Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4)), s: Math.round(kcal * 0.18 / 4) } };
+  const p = Math.round(prot * weight), f = Math.round(Math.min(0.9 * weight, kcal * 0.35 / 9));
+  return { tdee: Math.round(tdee), goals: { kcal, p, f, c: Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4)), s: Math.round(kcal * 0.18 / 4), ...moreGoals(kcal) } };
 }
 
 export function buildPrompt(ean) {
@@ -155,7 +161,7 @@ Lies die Angaben ab und antworte NUR mit einem JSON-Codeblock in genau diesem Fo
   "einheit": "g",
   "portion_menge": 30,
   "portion_name": "1 Portion",
-  "pro_100": { "kcal": 0, "eiweiss": 0, "fett": 0, "kohlenhydrate": 0, "zucker": 0 }
+  "pro_100": { "kcal": 0, "eiweiss": 0, "fett": 0, "gesaettigte_fettsaeuren": 0, "kohlenhydrate": 0, "zucker": 0, "ballaststoffe": 0, "salz": 0 }
 }
 
 Regeln:

@@ -95,6 +95,7 @@ const R = [
 ['Pizza Margherita',235,10,8.5,29,3,350,'1 Pizza'],['Döner im Fladenbrot',215,11.5,10,19.5,2,350,'1 Stück'],['Hamburger',250,13,10,27,5.5,110,'1 Stück'],
 ['Currywurst mit Soße',230,9.5,18,7.5,6.5,200,'1 Portion'],['Sushi, gemischt',145,6,2.5,24,4,200,'1 Portion'],['Whey-Proteinpulver',390,78,6,7,5,30,'1 Portion'],
 ];
+import { EXTRA } from './extra.js';
 export const FOODS = R.map(([name, kcal, p, f, c, s, portion, portionName, unit]) => ({
-  id: 'b:' + name, name, brand: '', ean: null, unit: unit || 'g', portion, portionName, n: { kcal, p, f, c, s }, src: 'base'
+  id: 'b:' + name, name, brand: '', ean: null, unit: unit || 'g', portion, portionName, n: { kcal, p, f, c, s, ...EXTRA.get(name) }, src: 'base'
 }));

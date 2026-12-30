@@ -3,7 +3,7 @@ import * as C from './core.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -48,7 +48,7 @@ function dayName(k) {
   if (k === shift(today(), -1)) return 'Gestern';
   return dayDate(k).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' });
 }
-const goals = () => S.goals || C.DEFAULT_GOALS;
+const goals = () => { const g = S.goals || C.DEFAULT_GOALS; return { ...C.moreGoals(g.kcal), ...g }; };
 const dayEntries = (k = S.date) => [...S.entries.values()].filter((e) => e.date === k).sort((a, b) => a.at - b.at);
 const defMeal = () => { const h = new Date().getHours(); return h < 4 ? 'sn' : h < 11 ? 'fr' : h < 15 ? 'mi' : h >= 17 && h < 22 ? 'ab' : 'sn'; };
 const baseMap = new Map(FOODS.map((f) => [f.id, f]));
@@ -61,7 +61,13 @@ function dayBar() {
   <button class="icon-btn" data-act="day" data-v="1" aria-label="Nächster Tag" ${S.date >= today() ? 'disabled' : ''}>${I.right}</button></div>`;
 }
 const pct = (v, g) => g > 0 ? v / g * 100 : 0;
-const LBL = { kcal: 'Kalorien', p: 'Protein', f: 'Fett', c: 'Kohlenhydrate', s: 'Zucker' };
+const LBL = { kcal: 'Kalorien', p: 'Protein', f: 'Fett', c: 'Kohlenhydrate', s: 'Zucker', fb: 'Ballaststoffe', sf: 'Gesättigte Fette', sa: 'Salz' };
+const LIMIT = ['s', 'sf', 'sa']; // hier ist das Ziel eine Obergrenze
+const openMeals = new Set();     // nur im Speicher: nach jedem Neustart ist alles zugeklappt
+// Ältere Einträge kennen Ballaststoffe & Co. noch nicht, dann gelten die Werte des Produkts.
+const nOf = (e) => { const b = getProduct(e.pid)?.n || {}, n = { ...e.n }; for (const k of C.MORE) n[k] ??= b[k] ?? null; return n; };
+const total = (es) => C.sum(es.map((e) => ({ ...e, n: nOf(e) })));
+const fmt = (k, x) => k === 'sa' ? n1(x) : n0(x);
 const bar = (v, g, thin) => `<div class="track ${thin ? 'thin' : ''}"><i style="width:${Math.min(100, pct(v, g))}%"></i></div>`;
 function entryRow(e, act) {
   const x = C.scale(e.n, e.amount);
@@ -69,14 +75,32 @@ function entryRow(e, act) {
   <div class="r"><b>${n0(x.kcal)} kcal</b><span>${n1(x.p)} g Protein</span></div></button>`;
 }
 function viewLog() {
-  const es = dayEntries(), t = C.sum(es), g = goals(), rest = g.kcal - t.kcal;
-  return dayBar() + `<section class="card"><div class="row between" style="align-items:flex-end"><div><div class="big">${n0(Math.abs(rest))}</div><div class="sub">${rest >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</div></div>
-  <div class="sub small" style="text-align:right">${n0(t.kcal)} gegessen<br>${n0(g.kcal)} Ziel</div></div><div style="margin-top:14px">${bar(t.kcal, g.kcal)}</div>
-  <div class="macros">${[['p', 'Protein'], ['c', 'Kohlenh.'], ['f', 'Fett'], ['s', 'Zucker']].map(([k, l]) => `<div><b>${n0(t[k])}<small class="muted"> /${n0(g[k])}</small></b><span>${l}</span>${bar(t[k], g[k], 1)}</div>`).join('')}</div></section>
-  ${S.goals ? '' : `<button class="banner" data-act="page" data-v="goals"><div class="grow"><b>Eigene Tagesziele festlegen</b><span>Bis dahin gelten die EU-Referenzmengen (2.000 kcal).</span></div>${chev}</button>`}
+  const es = dayEntries(), t = total(es), g = goals(), rest = g.kcal - t.kcal;
+  return dayBar() + `<section class="card sum"><div class="row between" style="align-items:flex-end"><div class="left"><b class="big">${n0(Math.abs(rest))}</b><span class="sub">${rest >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</span></div>
+  <div class="sub small" style="text-align:right">${n0(t.kcal)} gegessen<br>${n0(g.kcal)} Ziel</div></div><div style="margin-top:10px">${bar(t.kcal, g.kcal)}</div>${web(t, g, es)}</section>
   <div class="acts"><button class="btn primary" data-act="scan">${I.scan}Barcode scannen</button><button class="btn" data-act="search">${I.search}Suchen</button><button class="btn" data-act="new">${I.plus}Neues Produkt</button></div>
-  ${C.MEALS.map(([m, name]) => { const l = es.filter((e) => e.meal === m); return `<section class="meal"><div class="row between"><h2>${name}</h2><div class="row">${l.length ? `<span class="sub">${n0(C.sum(l).kcal)} kcal</span>` : ''}<button class="icon-btn" data-act="search" data-meal="${m}" aria-label="Zu ${name} hinzufügen">${I.plus}</button></div></div>
-  ${l.length ? `<div class="list">${l.map((e) => entryRow(e, 'entry')).join('')}</div>` : '<p class="none">Noch nichts eingetragen</p>'}</section>`; }).join('')}`;
+  ${S.goals ? '' : `<button class="banner" data-act="page" data-v="goals"><div class="grow"><b>Eigene Tagesziele festlegen</b><span>Bis dahin gelten die EU-Referenzmengen (2.000 kcal).</span></div>${chev}</button>`}
+  <div class="meals">${C.MEALS.map(([m, name]) => {
+    const l = es.filter((e) => e.meal === m), on = openMeals.has(m) && l.length > 0, x = C.sum(l);
+    return `<section class="meal ${on ? 'on' : ''}"><div class="mhead"><button class="mtog" data-act="fold" data-v="${m}" aria-expanded="${on}" ${l.length ? '' : 'disabled'}><span class="fold">${l.length ? I.right : ''}</span><span class="grow"><b>${name}</b><small>${l.length ? `${l.length} ${l.length === 1 ? 'Eintrag' : 'Einträge'} · ${n0(x.p)} g Protein` : 'Noch nichts eingetragen'}</small></span>${l.length ? `<b class="kc">${n0(x.kcal)} kcal</b>` : ''}</button><button class="icon-btn" data-act="search" data-meal="${m}" aria-label="Zu ${name} hinzufügen">${I.plus}</button></div>
+    ${on ? `<div class="mlist">${l.map((e) => entryRow(e, 'entry')).join('')}</div>` : ''}</section>`; }).join('')}</div>`;
+}
+// Netzdiagramm der Erfassen-Seite: 7 Werte in Prozent vom Tagesziel
+function web(t, g, es) {
+  const ax = ['p', 'c', 's', 'fb', 'sa', 'sf', 'f'], cx = 180, cy = 136, R = 98;
+  const at = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 7; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+  const poly = (f) => ax.map((k, i) => at(i, R * f(k)).map((v) => v.toFixed(1)).join(',')).join(' ');
+  const q = (k) => pct(t[k], g[k]), val = (k) => Math.min(1.06, q(k) / 100);
+  const miss = ax.filter((k) => es.some((e) => (nOf(e)[k] ?? null) === null));
+  const text = ax.map((k, i) => {
+    const [x, y] = at(i, R + 13), a = i === 0 || Math.abs(x - cx) < 20 ? 'middle' : x > cx ? 'start' : 'end', dy = i === 0 ? -17 : y > cy + 50 ? 8 : -6;
+    return `<text x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${a}" fill="#b3b3b3" font-size="13" font-weight="600">${k === 'sf' ? 'Ges. Fette' : LBL[k]}<tspan x="${x.toFixed(1)}" dy="18" fill="${LIMIT.includes(k) && q(k) > 100 ? '#f5c451' : '#fff'}" font-size="17" font-weight="800">${n0(q(k))} %${miss.includes(k) ? '*' : ''}</tspan></text>`;
+  }).join('');
+  return `<div class="web"><svg viewBox="0 4 360 252" role="img" aria-label="Anteil am Tagesziel: ${ax.map((k) => `${LBL[k]} ${n0(q(k))} Prozent`).join(', ')}">
+  ${[1, .75, .5, .25].map((r) => `<polygon points="${poly(() => r)}" fill="${r === 1 ? '#242424' : 'none'}" stroke="${r === 1 ? '#6a6a6a' : '#3e3e3e'}"/>`).join('')}
+  ${ax.map((_, i) => { const [x, y] = at(i, R); return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#3e3e3e"/>`; }).join('')}
+  <polygon points="${poly(val)}" fill="rgba(255,122,26,.22)" stroke="#ff7a1a" stroke-width="3" stroke-linejoin="round"/>
+  ${ax.map((k, i) => { const [x, y] = at(i, R * val(k)); return `<circle cx="${x}" cy="${y}" r="4" fill="#ff7a1a"/>`; }).join('')}${text}</svg></div>${miss.length ? '<p class="muted tiny">* Bei einzelnen Produkten fehlt die Angabe, der Wert ist eher höher.</p>' : ''}`;
 }
 function radar(t, g) {
   const cx = 180, cy = 212, R = 158, ax = C.NUTS;
@@ -94,9 +118,9 @@ function radar(t, g) {
   </svg></div>`;
 }
 function viewStats() {
-  const es = dayEntries(), t = C.sum(es), g = goals();
+  const es = dayEntries(), t = total(es), g = goals();
   return dayBar() + radar(t, g) + `<p class="muted small" style="margin:8px 2px 0">Äußerer Ring = 100 % vom Tagesziel. Bei Zucker ist das eine Obergrenze.</p>
-  <h2 class="h-sec">Nährwerte</h2><div class="list">${C.NUTS.map((k) => `<div class="item" style="cursor:default"><div class="grow"><b>${LBL[k]}</b></div><div class="r"><b>${n0(t[k])} / ${n0(g[k])} ${k === 'kcal' ? 'kcal' : 'g'}</b></div></div>`).join('')}</div>
+  <h2 class="h-sec">Nährwerte</h2><div class="list">${C.ALL.map((k) => `<div class="item" style="cursor:default"><div class="grow"><b>${LBL[k]}</b></div><div class="r"><b>${fmt(k, t[k])} / ${fmt(k, g[k])} ${k === 'kcal' ? 'kcal' : 'g'}</b></div></div>`).join('')}</div>
   <h2 class="h-sec">${S.date === today() ? 'Heute gegessen' : 'Gegessen'}</h2>${es.length ? `<div class="list">${es.map((e) => entryRow(e, 'entry')).join('')}</div>` : '<p class="none">Noch nichts eingetragen. Unter „Erfassen“ geht es los.</p>'}`;
 }
 const hubRow = (page, ico, t, s) => `<button class="item" data-act="page" data-v="${page}"><div class="ico">${ico}</div><div class="grow"><b>${t}</b><span>${s}</span></div>${chev}</button>`;
@@ -110,7 +134,7 @@ function viewHub() {
     <p class="note">Alles liegt nur auf diesem Gerät. Löschst du die Browserdaten oder verlierst das Handy, ist es ohne Export weg.</p></div>`;
   if (S.page === 'about') return hubHead('Über die App') + `<div class="stack"><section class="card"><h3>Version ${VERSION}</h3><p>Prototyp. Keine Anmeldung, keine Cloud, kein Tracking.</p></section>
     <section class="card"><h3>Woher die Werte kommen</h3><p>Gescannte Produkte: Open Food Facts (openfoodfacts.org), Lizenz ODbL. Die Angaben stammen von Freiwilligen und können Fehler enthalten. Beim Nachschlagen wird nur der Barcode übertragen.</p><p style="margin-top:8px">Grundliste: gerundete Durchschnittswerte.</p></section>
-    <section class="card"><h3>Wie Tagesziele berechnet werden</h3><p>Grundumsatz nach Mifflin-St. Jeor mal Aktivität. Abnehmen −400 kcal, Aufbauen +250 kcal. Protein 1,8 g und Fett bis 0,9 g pro kg Körpergewicht, der Rest sind Kohlenhydrate. Das ist eine Schätzung, kein medizinischer Rat.</p></section></div>`;
+    <section class="card"><h3>Wie Tagesziele berechnet werden</h3><p>Grundumsatz nach Mifflin-St. Jeor mal Aktivität. Abnehmen −400 kcal, Muskelaufbau +300 kcal. Protein 1,8 g (Muskelaufbau 2 g) und Fett bis 0,9 g pro kg Körpergewicht, der Rest sind Kohlenhydrate. Ballaststoffe 30 g, Salz höchstens 6 g. Das ist eine Schätzung, kein medizinischer Rat.</p></section></div>`;
   return `<h1 class="h1" style="margin:4px 0 14px">Zentrale</h1><div class="list">
   ${hubRow('goals', I.goal, 'Tagesziele', S.goals ? `${n0(S.goals.kcal)} kcal · ${n0(S.goals.p)} g Protein` : 'Noch nicht festgelegt')}
   ${hubRow('products', I.box, 'Meine Produkte', `${n0(S.products.size)} gespeichert`)}
@@ -128,7 +152,7 @@ function goalsPage() {
   <label class="field span2">Aktivität<select class="inp" name="act">${opts(C.ACT, p.act ?? 1.375)}</select></label>
   <label class="field span2">Ziel<select class="inp" name="aim">${opts(C.AIMS, p.aim ?? 'keep')}</select></label></div>
   <button class="btn full" style="margin-top:14px">Vorschlag berechnen</button><p class="small" id="tdee" style="margin-top:10px" role="status"></p></form>
-  <form class="card" id="goals"><h3>Deine Ziele pro Tag</h3><div class="grid2" style="margin-top:12px">${C.NUTS.map((k) => `<label class="field ${k === 'kcal' ? 'span2' : ''}">${LBL[k]} in ${k === 'kcal' ? 'kcal' : 'g'}${k === 's' ? ' (höchstens)' : ''}<input class="inp" name="${k}" inputmode="numeric" value="${g[k]}"></label>`).join('')}</div>
+  <form class="card" id="goals"><h3>Deine Ziele pro Tag</h3><div class="grid2" style="margin-top:12px">${C.ALL.map((k) => `<label class="field ${k === 'kcal' ? 'span2' : ''}">${LBL[k]} in ${k === 'kcal' ? 'kcal' : 'g'}${LIMIT.includes(k) ? ' (max.)' : ''}<input class="inp" name="${k}" inputmode="decimal" value="${comma(g[k])}"></label>`).join('')}</div>
   <button class="btn primary full" style="margin-top:14px">Ziele speichern</button></form></div>`;
 }
 function productList(q) {
@@ -227,6 +251,7 @@ async function saveEntry() {
   try { await write((ps, es, me) => { es.put(e); if (prod) ps.put(prod); if (portions) me.put(portions, 'portions'); }); } catch (err) { $('#saveE').disabled = false; return fail(err); }
   S.entries.set(e.id, e); if (prod) S.products.set(prod.id, prod); if (portions) S.portions = portions;
   navigator.storage?.persist?.().catch(() => {});
+  if (!entry) openMeals.delete(e.meal); // Neues bleibt eingeklappt
   render(); closeSheet(); toast(entry ? 'Geändert' : `${p.name} eingetragen`);
 }
 async function delEntry() {
@@ -278,6 +303,21 @@ async function openScan() {
     await new Promise((r) => setTimeout(r, 40));
   }
 }
+const FIELDS = 'product_name,product_name_de,brands,quantity,serving_quantity,nutriments';
+// Früher gescannte Produkte einmalig um Ballaststoffe, gesättigte Fette und Salz ergänzen
+async function backfill() {
+  for (const p of [...S.products.values()].filter((x) => x.src === 'off' && x.ean && x.n.fb === undefined)) {
+    if (!navigator.onLine) return;
+    try {
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${p.ean}.json?fields=${FIELDS}`, { signal: AbortSignal.timeout(10000) });
+      if (!r.ok && r.status !== 404) return; // überlastet: beim nächsten Start weiter
+      const x = r.ok ? C.cleanProduct(C.fromOff((await r.json()).product || {}, p.ean)).product.n : {}, now = S.products.get(p.id);
+      if (now && now.n.fb === undefined) { const q = { ...now, n: { ...now.n } }; for (const k of C.MORE) q.n[k] = x[k] ?? null; await write((ps) => ps.put(q)); S.products.set(q.id, q); }
+    } catch (e) { console.warn('Nachladen', e); return; }
+    if (!sheetOpen() && !S.page) render();
+    await new Promise((ok) => setTimeout(ok, 5000));
+  }
+}
 const ERR = { offline: 'Keine Verbindung. Bekannte Produkte funktionieren auch offline, neue brauchen Internet.', server: 'Open Food Facts ist gerade überlastet. Das Produkt kann trotzdem in der Datenbank stehen. Versuche es in einer Minute noch einmal.' };
 async function lookup(ean) {
   const own = S.products.get('e:' + ean); if (own) return openAmount(own);
@@ -288,7 +328,7 @@ async function lookup(ean) {
     if (wait) { $('#look').textContent = 'Open Food Facts ist ausgelastet, neuer Versuch …'; await new Promise((r) => setTimeout(r, wait)); }
     if (!alive) return;
     try {
-      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${ean}.json?fields=product_name,product_name_de,brands,quantity,serving_quantity,nutriments`, { signal: AbortSignal.timeout(10000) });
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${ean}.json?fields=${FIELDS}`, { signal: AbortSignal.timeout(10000) });
       if (r.ok) { const j = await r.json(); if (j.product) off = C.fromOff(j.product, ean); err = null; break; }
       if (r.status === 404) { err = null; break; }
       err = 'server';
@@ -340,6 +380,8 @@ function openForm(raw, { title, info, warn, edit, ai } = {}) {
   <label class="field span2">Einheit<select class="inp" name="unit">${opts([['g', 'Gramm (g)'], ['ml', 'Milliliter (ml)']], p.unit)}</select></label>
   <b class="span2">Pro 100 g oder ml</b>
   ${C.NUTS.map((k) => `<label class="field ${k === 'kcal' ? 'span2' : ''}">${LBL[k]} in ${k === 'kcal' ? 'kcal' : 'g'}<input class="inp" name="${k}" inputmode="decimal" value="${v(p.n[k])}"></label>`).join('')}
+  <b class="span2">Weitere Werte pro 100 (freiwillig)</b>
+  ${C.MORE.map((k) => `<label class="field ${k === 'sa' ? 'span2' : ''}">${LBL[k]} in g<input class="inp" name="${k}" inputmode="decimal" value="${v(p.n[k])}"></label>`).join('')}
   <b class="span2">Portion (freiwillig)</b>
   <label class="field">Bezeichnung<input class="inp" name="portionName" value="${esc(p.portionName)}" placeholder="z. B. 1 Riegel" maxlength="30"></label>
   <label class="field">Menge<input class="inp" name="portion" inputmode="decimal" value="${v(p.portion)}"></label>
@@ -348,7 +390,7 @@ function openForm(raw, { title, info, warn, edit, ai } = {}) {
 }
 async function saveForm(f) {
   const d = Object.fromEntries(new FormData(f)), e = $('#pErr'), bad = (t) => { e.hidden = false; e.textContent = t; e.scrollIntoView({ block: 'nearest' }); };
-  const { product, errors } = C.cleanProduct({ name: d.name, brand: d.brand, ean: d.ean.trim() || null, unit: d.unit, portion: d.portion, portionName: d.portionName, n: Object.fromEntries(C.NUTS.map((k) => [k, d[k]])), src: form.src, at: form.at });
+  const { product, errors } = C.cleanProduct({ name: d.name, brand: d.brand, ean: d.ean.trim() || null, unit: d.unit, portion: d.portion, portionName: d.portionName, n: Object.fromEntries(C.ALL.map((k) => [k, d[k]])), src: form.src, at: form.at });
   if (d.ean.trim() && !product.ean) return bad('Der Barcode ist ungültig. Prüfe die Ziffern oder lasse das Feld leer.');
   if (errors.length) return bad(errors.join('. ') + '.');
   const old = form.edit;
@@ -392,7 +434,7 @@ async function importFile(file) {
   let known = 0, badE = 0;
   for (const raw of Array.isArray(j.eintraege) ? j.eintraege : []) { const e = C.cleanEntry(raw); if (!e) badE++; else if (seen.has(e.id)) known++; else { seen.add(e.id); newE.push(e); } }
   let g = null, prof = null;
-  if (!S.goals && j.ziele) { const c = Object.fromEntries(C.NUTS.map((k) => [k, C.num(j.ziele[k])])); if (C.NUTS.every((k) => c[k] > 0 && c[k] <= 20000)) g = c; }
+  if (!S.goals && j.ziele) { const c = Object.fromEntries(C.NUTS.map((k) => [k, C.num(j.ziele[k])])); for (const k of C.MORE) { const v = C.num(j.ziele[k]); if (v > 0 && v <= 1500) c[k] = v; } if (C.NUTS.every((k) => c[k] > 0 && c[k] <= 20000)) g = c; }
   if (!S.profile && j.profil) prof = cleanProfile(j.profil);
   const po = { ...S.portions };
   for (const [k, v] of Object.entries(j.stueckgewichte || {})) { const x = C.num(v); if (baseMap.has(k) && !po[k] && x > 0 && x <= 5000) po[k] = x; }
@@ -412,7 +454,8 @@ const A = {
   tab(b) { const v = b.dataset.v; if (S.page) { S.page = null; history.back(); } S.tab = v; if (S.date > today()) S.date = today(); render(true); },
   page(b) { S.tab = 'hub'; S.page = b.dataset.v; history.pushState({ page: 1 }, ''); render(true); },
   back() { history.back(); }, close: closeSheet,
-  day(b) { const d = shift(S.date, Number(b.dataset.v)); if (d <= today()) { S.date = d; render(); } }, today() { S.date = today(); render(); },
+  day(b) { const d = shift(S.date, Number(b.dataset.v)); if (d <= today()) { S.date = d; openMeals.clear(); render(); } }, today() { S.date = today(); openMeals.clear(); render(); },
+  fold(b) { const m = b.dataset.v; openMeals.has(m) ? openMeals.delete(m) : openMeals.add(m); render(); $(`.mtog[data-v=${m}]`).focus({ preventScroll: true }); },
   search(b) { ctx.meal = b.dataset.meal || null; openSearch(); },
   scan(b) { if (!b.dataset.keep) ctx.meal = null; openScan(); },
   new(b) { if (!b.dataset.keep) ctx.meal = null; openNew(b.dataset.ean, b.dataset.v); },
@@ -444,13 +487,13 @@ document.addEventListener('submit', async (e) => {
   if (f.id === 'calc') {
     const p = cleanProfile(d), o = $('#tdee');
     if (!p) { o.className = 'small note bad'; o.textContent = 'Bitte Alter (18–100), Größe (120–230 cm) und Gewicht (35–300 kg) prüfen.'; return; }
-    const r = C.calcGoals(p); for (const k of C.NUTS) $(`#goals [name=${k}]`).value = r.goals[k];
+    const r = C.calcGoals(p); for (const k of C.ALL) $(`#goals [name=${k}]`).value = comma(r.goals[k]);
     o.className = 'small sub'; o.textContent = `Geschätzter Verbrauch: ${n0(r.tdee)} kcal am Tag. Der Vorschlag steht unten, passe ihn bei Bedarf an und speichere.`;
     try { await write((_, __, me) => me.put(p, 'profile')); S.profile = p; } catch (err) { fail(err); }
   }
   if (f.id === 'goals') {
-    const g = Object.fromEntries(C.NUTS.map((k) => [k, C.num(d[k])]));
-    if (!C.NUTS.every((k) => g[k] > 0 && g[k] <= (k === 'kcal' ? 10000 : 1500))) return toast('Bitte alle Ziele als Zahl über 0 eintragen');
+    const g = Object.fromEntries(C.ALL.map((k) => [k, C.num(d[k])]));
+    if (!C.ALL.every((k) => g[k] > 0 && g[k] <= (k === 'kcal' ? 10000 : 1500))) return toast('Bitte alle Ziele als Zahl über 0 eintragen');
     try { await write((_, __, me) => me.put(g, 'goals')); } catch (err) { return fail(err); }
     S.goals = g; toast('Ziele gespeichert'); history.back();
   }
@@ -467,7 +510,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
     idb = await openDb();
     const [ps, es, g, p, po] = await Promise.all([readAll('products'), readAll('entries'), readMeta('goals'), readMeta('profile'), readMeta('portions')]);
     ps.forEach((x) => S.products.set(x.id, x)); es.forEach((x) => S.entries.set(x.id, x)); S.goals = g || null; S.profile = p || null; S.portions = po || {};
-    render();
+    render(); backfill();
   } catch (e) { console.error(e); $('#view').innerHTML = '<p class="note bad">Der lokale Speicher lässt sich nicht öffnen. Im privaten Modus funktioniert die App nicht.</p>'; }
   navigator.serviceWorker?.register('sw.js').catch((e) => console.error('Service Worker', e));
 })();
