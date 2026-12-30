@@ -148,7 +148,11 @@ export function whoGoals(g) {
   if (g.f > cap) { o.f = cap; o.c = Math.round(g.c + (g.f - cap) * 9 / 4); }
   return o;
 }
-export const ACT = [[1.2, 'Kaum aktiv, überwiegend sitzend'], [1.375, 'Leicht aktiv, 1–3× Sport pro Woche'], [1.55, 'Aktiv, 3–5× Sport pro Woche'], [1.725, 'Sehr aktiv, fast täglich Sport']];
+// Aktivitäten pro Woche: Stelle 0 bis 7, Stelle 8 heißt „7+“. Gleichmäßig von 1,2 (kein Sport) bis 1,9 (täglich und mehr).
+// Die früheren Stufen 1,2 / 1,375 / 1,55 / 1,725 liegen genau auf 0, 2, 4 und 6, alte Profile passen also weiter.
+export const ACT = Array.from({ length: 9 }, (_, i) => Math.round((1.2 + 0.0875 * i) * 10000) / 10000);
+export const times = (act) => { const i = ACT.indexOf(Number(act)); return i < 0 ? 2 : i; };
+export const timesText = (i) => Number(i) === 0 ? 'Kein Sport' : Number(i) > 7 ? '7+ pro Woche' : `${i}× pro Woche`;
 export const AIMS = [['cut', 'Abnehmen', -400, 1.8], ['keep', 'Gewicht halten', 0, 1.8], ['bulk', 'Muskelaufbau', 300, 2], ['defi', 'Defi-Phase', -400, 2.3, 1.9]]; // kcal, Protein g/kg, Protein-Minimum g/kg
 // Mifflin-St.-Jeor-Formel, Protein je nach Ziel, Fett 0,9 g/kg innerhalb von 15–30 % der Energie, Rest Kohlenhydrate
 export function calcGoals({ sex, weight, height, age, act, aim }) {

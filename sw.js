@@ -1,7 +1,7 @@
 // Service Worker: Offline-Start und automatische Updates. Tagebuch und Produkte liegen in IndexedDB, nicht hier.
 // Unter derselben Adresse liegen weitere Apps. Deshalb nur eigene Caches (Präfix) aufräumen
 // und die Dateien bei jedem Start ergänzen, falls eine andere App den Cache gelöscht hat.
-const PREFIX = 'kalorien-', CACHE = PREFIX + 'v0-8-0';
+const PREFIX = 'kalorien-', CACHE = PREFIX + 'v0-8-1';
 const SHELL = ['./', './style.css', './app.js', './core.js', './foods.js', './foods2.js', './extra.js', './stats.js', './animals.js', './search.js', './scan.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/apple-touch-icon.png', './vendor/zxing-reader.js', './vendor/zxing_reader.wasm'];
 

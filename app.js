@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -168,7 +168,7 @@ function viewHub() {
   if (S.page?.startsWith('db-')) { const d = DBS()[S.page.slice(3)]; return hubHead(d.name) + `<p class="sub small" style="margin-bottom:10px">${d.info} Tippe einen Eintrag an, um die Rohdaten zu sehen.</p>${d.rows.length > 10 ? '<input class="inp" id="dq" type="search" placeholder="Durchsuchen" aria-label="Datenbank durchsuchen">' : ''}<div id="dlist">${dbList('')}</div>`; }
   if (S.page === 'about') return hubHead('Über die App') + `<div class="stack"><section class="card"><h3>Version ${VERSION}</h3><p>Prototyp. Keine Anmeldung, keine Cloud, kein Tracking.</p></section>
     <section class="card"><h3>Woher die Werte kommen</h3><p>Gescannte Produkte: Open Food Facts (openfoodfacts.org), Lizenz ODbL. Die Angaben stammen von Freiwilligen und können Fehler enthalten. Beim Nachschlagen wird nur der Barcode übertragen.</p><p style="margin-top:8px">Grundliste: gerundete Durchschnittswerte.</p></section>
-    <section class="card"><h3>Wie Tagesziele berechnet werden</h3><p>Grundumsatz nach Mifflin-St. Jeor mal Aktivität. Abnehmen −400 kcal, Muskelaufbau +300 kcal. Protein 1,8 g (Muskelaufbau 2 g) und Fett bis 0,9 g pro kg Körpergewicht, der Rest sind Kohlenhydrate.</p><p style="margin-top:8px">Defi-Phase: −400 kcal, 2,3 g Protein und mindestens 1,9 g pro kg Körpergewicht, damit beim Fettabbau möglichst viel Muskelmasse bleibt. Bei starkem Übergewicht zählt das Gewicht nur bis BMI 30. Voraussetzung ist Krafttraining. Grundlage: Helms 2014, Mettler 2010, Longland 2016, Murphy und Koehler 2021, Refalo 2025.</p><p style="margin-top:8px">Grenzen nach WHO (Healthy diet, Januar 2026): Fett 15–30 % der Energie, gesättigte Fette und zugesetzter Zucker je höchstens 10 %, Salz unter 5 g, Ballaststoffe ab 25 g, Protein ab 10 %. Beim Protein liegt der Vorschlag bewusst höher, passend für Sport. Das ist eine Schätzung, kein medizinischer Rat.</p></section></div>`;
+    <section class="card"><h3>Wie Tagesziele berechnet werden</h3><p>Grundumsatz nach Mifflin-St. Jeor mal Aktivität: von 1,2 ohne Sport bis 1,9 bei mehr als 7 Aktivitäten pro Woche, gleichmäßig verteilt. Gemeint ist ein Alltag, in dem du überwiegend sitzt. Abnehmen −400 kcal, Muskelaufbau +300 kcal. Protein 1,8 g (Muskelaufbau 2 g) und Fett bis 0,9 g pro kg Körpergewicht, der Rest sind Kohlenhydrate.</p><p style="margin-top:8px">Defi-Phase: −400 kcal, 2,3 g Protein und mindestens 1,9 g pro kg Körpergewicht, damit beim Fettabbau möglichst viel Muskelmasse bleibt. Bei starkem Übergewicht zählt das Gewicht nur bis BMI 30. Voraussetzung ist Krafttraining. Grundlage: Helms 2014, Mettler 2010, Longland 2016, Murphy und Koehler 2021, Refalo 2025.</p><p style="margin-top:8px">Grenzen nach WHO (Healthy diet, Januar 2026): Fett 15–30 % der Energie, gesättigte Fette und zugesetzter Zucker je höchstens 10 %, Salz unter 5 g, Ballaststoffe ab 25 g, Protein ab 10 %. Beim Protein liegt der Vorschlag bewusst höher, passend für Sport. Das ist eine Schätzung, kein medizinischer Rat.</p></section></div>`;
   return `<h1 class="h1" style="margin:4px 0 14px">Zentrale</h1><div class="list">
   ${hubRow('goals', I.goal, 'Tagesziele', S.goals ? `${n0(S.goals.kcal)} kcal · ${n0(S.goals.p)} g Protein` : 'Noch nicht festgelegt')}
   ${hubRow('products', I.box, 'Meine Produkte', `${n0(S.products.size)} gespeichert`)}
@@ -240,7 +240,9 @@ function goalsPage() {
   <label class="field">Alter<input class="inp" name="age" inputmode="numeric" value="${esc(p.age)}" placeholder="Jahre"></label>
   <label class="field">Größe in cm<input class="inp" name="height" inputmode="decimal" value="${esc(p.height)}" placeholder="cm"></label>
   <label class="field">Gewicht in kg<input class="inp" name="weight" inputmode="decimal" value="${esc(p.weight)}" placeholder="kg"></label>
-  <label class="field span2">Aktivität<select class="inp" name="act">${opts(C.ACT, p.act ?? 1.375)}</select></label>
+  <div class="field span2 slide"><div class="slide-top"><label for="times">Aktivitäten pro Woche</label><output id="timesOut" for="times">${C.timesText(C.times(p.act))}</output></div>
+  <input type="range" id="times" name="times" min="0" max="8" step="1" value="${C.times(p.act)}" aria-valuetext="${C.timesText(C.times(p.act))}" style="--at:${C.times(p.act) / 8}">
+  <div class="ticks" aria-hidden="true">${C.ACT.map((_, i) => `<span>${i > 7 ? '7+' : i}</span>`).join('')}</div></div>
   <label class="field span2">Ziel<select class="inp" name="aim">${opts(C.AIMS, p.aim ?? 'keep')}</select></label></div>
   <button class="btn full" style="margin-top:14px">Vorschlag berechnen</button><p class="small" id="tdee" style="margin-top:10px" role="status"></p></form>
   <form class="card" id="goals"><h3>Deine Ziele pro Tag</h3><div class="grid2" style="margin-top:12px">${C.GOALS.map((k) => `<label class="field ${k === 'kcal' ? 'span2' : ''}">${LBL[k]} in ${unit(k)}${LIMIT.includes(k) ? ' (max.)' : ''}<input class="inp" name="${k}" inputmode="decimal" value="${comma(g[k])}"></label>`).join('')}</div>
@@ -537,7 +539,7 @@ async function importFile(file) {
   sheet(head('Import fertig') + `<div class="list">${li('Neue Produkte', m.add.length)}${li('Schon bekannt, übersprungen', m.skipped)}${j.eintraege ? li('Neue Tagebuch-Einträge', newE.length) + li('Einträge schon vorhanden', known) : ''}${m.invalid + badE ? li('Fehlerhaft, nicht übernommen', m.invalid + badE) : ''}</div>${g ? '<p class="sub">Deine Tagesziele wurden übernommen.</p>' : ''}<button class="btn primary full" data-act="close">Fertig</button>`);
 }
 function cleanProfile(p) {
-  const o = { sex: p.sex === 'w' ? 'w' : 'm', age: C.num(p.age), height: C.num(p.height), weight: C.num(p.weight), act: C.ACT.some((a) => a[0] === Number(p.act)) ? Number(p.act) : 1.375, aim: C.AIMS.some((a) => a[0] === p.aim) ? p.aim : 'keep' };
+  const o = { sex: p.sex === 'w' ? 'w' : 'm', age: C.num(p.age), height: C.num(p.height), weight: C.num(p.weight), act: C.ACT[p.times ?? C.times(p.act)] ?? 1.375, aim: C.AIMS.some((a) => a[0] === p.aim) ? p.aim : 'keep' };
   return o.age >= 18 && o.age <= 100 && o.height >= 120 && o.height <= 230 && o.weight >= 35 && o.weight <= 300 ? o : null;
 }
 
@@ -574,7 +576,7 @@ const A = {
   import() { pickFile('.json,.txt,application/json,text/plain', importFile); }
 };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && A[b.dataset.act]) A[b.dataset.act](b); });
-document.addEventListener('input', (e) => { const t = e.target; if (t.id === 'q') hits(t.value); else if (t.id === 'amt') { cur.byCount = false; fromAmount(); } else if (t.id === 'cnt') { if (!cur.w && t.value) { t.value = ''; needWeight(); return; } cur.byCount = true; fromCount(); } else if (t.id === 'pw') fromWeight(); else if (t.id === 'dq') $('#dlist').innerHTML = dbList(t.value); else if (t.id === 'pq') $('#plist').innerHTML = productList(t.value); });
+document.addEventListener('input', (e) => { const t = e.target; if (t.id === 'times') { const s = C.timesText(t.value); t.style.setProperty('--at', t.value / 8); t.setAttribute('aria-valuetext', s); $('#timesOut').textContent = s; } else if (t.id === 'q') hits(t.value); else if (t.id === 'amt') { cur.byCount = false; fromAmount(); } else if (t.id === 'cnt') { if (!cur.w && t.value) { t.value = ''; needWeight(); return; } cur.byCount = true; fromCount(); } else if (t.id === 'pw') fromWeight(); else if (t.id === 'dq') $('#dlist').innerHTML = dbList(t.value); else if (t.id === 'pq') $('#plist').innerHTML = productList(t.value); });
 document.addEventListener('pointerdown', point); document.addEventListener('pointermove', point);
 document.addEventListener('keydown', (e) => {
   const el = e.target.closest?.('.line'), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!el || !d) return; e.preventDefault();
