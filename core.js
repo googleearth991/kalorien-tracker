@@ -153,7 +153,7 @@ export function whoGoals(g) {
 export const ACT = Array.from({ length: 9 }, (_, i) => Math.round((1.2 + 0.0875 * i) * 10000) / 10000);
 export const times = (act) => { const i = ACT.indexOf(Number(act)); return i < 0 ? 2 : i; };
 export const timesText = (i) => Number(i) === 0 ? 'Kein Sport' : Number(i) > 7 ? '7+ pro Woche' : `${i}× pro Woche`;
-export const AIMS = [['cut', 'Abnehmen', -400, 1.8], ['keep', 'Gewicht halten', 0, 1.8], ['bulk', 'Muskelaufbau', 300, 2], ['defi', 'Defi-Phase', -400, 2.3, 1.9]]; // kcal, Protein g/kg, Protein-Minimum g/kg
+export const AIMS = [['cut', 'Abnehmen', -400, 1.8], ['keep', 'Gewicht halten', 0, 1.8], ['bulk', 'Muskelaufbau', 300, 2], ['defi', 'Defi-Phase', -400, 2, 1.6]]; // kcal, Protein g/kg, Protein-Minimum g/kg
 // Mifflin-St.-Jeor-Formel, Protein je nach Ziel, Fett 0,9 g/kg innerhalb von 15–30 % der Energie, Rest Kohlenhydrate
 export function calcGoals({ sex, weight, height, age, act, aim }) {
   const bmr = 10 * weight + 6.25 * height - 5 * age + (sex === 'm' ? 5 : -161);
