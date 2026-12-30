@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.8.3';
+const VERSION = '0.8.4';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -119,7 +119,7 @@ function viewStats() {
   const rng = (k) => ` · WHO ${n0(who[k][0])}–${n0(who[k][1])} g`;
   const DEF = [['kcal', 'over', g.kcal, 'Ziel'], ['p', 'under', g.pmin, 'Mindestens', ` · Ziel ${n0(g.p)} g`], ['c', 'over', g.c, 'Ziel', rng('c')], ['f', 'over', g.f, 'Ziel', rng('f')], ['s', 'over', g.s, 'Höchstens'], ['sa', 'over', g.sa, 'Höchstens'], ['sf', 'over', g.sf, 'Höchstens'], ['fb', 'under', g.fb, 'Mindestens']];
   const kg = p.inside.reduce((a, d) => a + by.get(d).reduce((x, e) => x + e.amount, 0), 0) / 1000, z = eaten(kg);
-  return top + `<button class="teaser" data-act="zoo">${Z.icon(z.id)}<span><b>${z.num} ${z.name}</b> gegessen</span>${chev}</button><div class="charts">${DEF.map(([k, bad, ref, word, more = '']) => {
+  return top + `<button class="teaser" data-act="zoo">${Z.icon(z.id)}<span><b>${z.num} ${z.name}</b> gegessen.</span>${chev}</button><div class="charts">${DEF.map(([k, bad, ref, word, more = '']) => {
     const max = T.top(Math.max(ref * 1.25, k === 'p' ? g.p * 1.1 : 0, ...p.points.map((x) => x.v ? x.v[k] : 0)), k);
     stat.c[k] = { max, bad, ref };
     return `<section class="card ch"><div class="row between"><h2>${LBL[k]}</h2><b class="cv" id="v-${k}"></b></div><div class="row between sub small"><span>${word} ${fmt(k, ref)} ${unit(k)}${more}</span><span id="l-${k}"></span></div>
@@ -131,8 +131,8 @@ function zoo(p, kg) {
   const { id, k, num } = eaten(kg), n = kg / k.kg, sig = (x) => x.toLocaleString('de-DE', { maximumSignificantDigits: 2 }), pct = (x) => x < 100 ? sig(x) : n0(x);
   const now = p.to >= today();
   const when = ST.range === 'all' ? 'insgesamt' : ST.range === 'week' ? (now ? 'diese Woche' : p.title.startsWith('Letzte') ? 'letzte Woche' : `in ${p.title}`) : ST.range === 'month' ? (now ? 'diesen Monat' : `im ${p.title}`) : now ? 'dieses Jahr' : `im Jahr ${p.title}`;
-  return `<section class="card zoo" id="zoo"><h2>Du hast ${when} ${num} ${num === '1' ? k.one : k.many} gegessen</h2><p class="small">${kg < 10 ? n1(kg) : n0(kg)} kg Essen und Trinken${id === 'bison' && n < 1 ? `, das sind ${sig(n * 100)} % von einem Bison` : ''}</p>${id === 'bison' ? '' : `${Z.herd(id, n)}
-  <h2>Das entspricht ${pct(kg / Z.KINDS.bison.kg * 100)} % von einem Bison</h2>`}${Z.bisons(kg / Z.KINDS.bison.kg)}</section>`;
+  return `<section class="card zoo" id="zoo"><h2>Du hast ${when} ${num} ${num === '1' ? k.one : k.many} gegessen.</h2><p class="small">${kg < 10 ? n1(kg) : n0(kg)} kg Essen und Trinken${id === 'bison' && n < 1 ? `, das sind ${sig(n * 100)} % von einem Bison.` : ''}</p>${id === 'bison' ? '' : `${Z.herd(id, n)}
+  <h2>Das entspricht ${pct(kg / Z.KINDS.bison.kg * 100)} % von einem Bison.</h2>`}${Z.bisons(kg / Z.KINDS.bison.kg)}</section>`;
 }
 // Wert ablesen: i = Punkt, null = Durchschnitt
 function readout(k, i) {
