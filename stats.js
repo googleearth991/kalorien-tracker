@@ -7,6 +7,11 @@ const f = (k, o) => date(k).toLocaleDateString('de-DE', o);
 const DM = { day: 'numeric', month: 'short' }, MY = { month: 'long', year: 'numeric' };
 export const RANGES = [['week', 'Woche'], ['month', 'Monat'], ['year', 'Jahr'], ['all', 'Gesamt']];
 
+// Kalenderwoche nach ISO 8601: Montag bis Sonntag, der Donnerstag bestimmt das Jahr
+export function week(k) {
+  const d = date(add(start('week', k), 3)), y = d.getFullYear();
+  return { kw: 1 + Math.floor(Math.round((d - new Date(y, 0, 1, 12)) / 864e5) / 7), y };
+}
 export function start(range, k) {
   const d = date(k);
   if (range === 'week') return add(k, -((d.getDay() + 6) % 7));
@@ -25,7 +30,7 @@ export function period(days, range, anchor, today, nuts) {
   if (range === 'all') { from = first; to = today; title = 'Gesamt'; sub = `${f(from, { ...DM, year: 'numeric' })} bis heute`; }
   else {
     from = start(range, anchor); to = add(move(range, from, 1), -1);
-    if (range === 'week') { const cur = start('week', today); title = from === cur ? 'Diese Woche' : from === move('week', cur, -1) ? 'Letzte Woche' : `${f(from, DM)} – ${f(to, DM)}`; sub = from >= move('week', cur, -1) ? `${f(from, DM)} – ${f(to, DM)}` : from.slice(0, 4); }
+    if (range === 'week') { const cur = start('week', today), w = week(from); title = from === cur ? `Diese Woche (KW ${w.kw})` : from === move('week', cur, -1) ? `Letzte Woche (KW ${w.kw})` : `Kalenderwoche ${w.kw}${w.y === week(today).y ? '' : ` (${w.y})`}`; }
     else title = range === 'month' ? f(from, MY) : from.slice(0, 4);
   }
   const mean = (ks) => { const done = ks.filter((k) => k !== today), l = done.length ? done : ks; return l.length ? { n: l.length, v: Object.fromEntries(nuts.map((x) => [x, l.reduce((a, k) => a + days.get(k)[x], 0) / l.length])) } : { n: 0, v: null }; };

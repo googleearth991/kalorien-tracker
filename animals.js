@@ -16,17 +16,19 @@ const COW = `<path d="M104 24c7 4 5 18 7 27" fill="none" stroke="${A}" stroke-wi
 <path d="M17 13c-5-1-7-5-5-9 1 4 4 5 8 5zM31 13c5-1 7-5 5-9-1 4-4 5-8 5z" fill="#e8d9c8"/><path d="M12 16c-5-3-9-1-10 2 3 4 8 4 11 2zM36 16c5-3 9-1 10 2-3 4-8 4-11 2z" fill="${D}"/>
 <path d="M13 14c3-6 19-6 22 0 2 5 0 13-2 19-1 6-4 9-9 9s-8-3-9-9c-2-6-4-14-2-19z" fill="${A}"/><ellipse cx="24" cy="36" rx="10.500" ry="7.500" fill="#e8d9c8"/><circle cx="20" cy="35.500" r="1.500" fill="${K}"/><circle cx="28" cy="35.500" r="1.500" fill="${K}"/><path d="M20.500 39.500c2 1.500 5 1.500 7 0" fill="none" stroke="${K}" stroke-width="1.200" stroke-linecap="round"/><circle cx="18.500" cy="21" r="2.200" fill="${K}"/><circle cx="29.500" cy="21" r="2.200" fill="${K}"/>`;
 export const KINDS = {
-  cat: { kg: 4.5, one: 'Katze', many: 'Katzen', per: 5, box: '0 0 64 64', art: CAT },
-  sheep: { kg: 75, one: 'Schaf', many: 'Schafe', per: 3, box: '4 4 76 60', art: SHEEP },
-  cow: { kg: 700, one: 'Kuh', many: 'Kühe', per: 2, box: '0 2 116 74', art: COW }
+  cat: { kg: 4.5, one: 'Katze', many: 'Katzen', per: 5, box: '7 0 57 64', art: CAT },
+  sheep: { kg: 75, one: 'Schaf', many: 'Schafe', per: 3, box: '7 4 74 60', art: SHEEP },
+  cow: { kg: 700, one: 'Kuh', many: 'Kühe', per: 2, box: '1 2 115 74', art: COW }
 };
 export const FOR = { week: 'cat', month: 'sheep', year: 'cow', all: 'cow' };
 export const WHALE = 150000; // kg
 // Ganze Tiere und zuletzt der angebrochene Rest, z. B. 2,25 -> [1, 1, 0.25]
 export const parts = (n) => { const w = Math.floor(n + 1e-9), r = n - w; return [...Array(w).fill(1), ...(r > 0.005 || !w ? [r] : [])]; };
+// Ein ganzes Tier als kleines Symbol
+export const icon = (kind) => `<svg viewBox="${KINDS[kind].box}" aria-hidden="true">${KINDS[kind].art}</svg>`;
 export function herd(kind, n) {
   const k = KINDS[kind], [x, y, w, h] = k.box.split(' ').map(Number);
-  return `<div class="herd" style="grid-template-columns:repeat(${k.per},1fr)" aria-hidden="true">${parts(n).map((p, i) => `<svg viewBox="${k.box}">${p < 1 ? `<clipPath id="cut-${kind}-${i}"><rect x="${x}" y="${y}" width="${(w * p).toFixed(2)}" height="${h}"/></clipPath><g clip-path="url(#cut-${kind}-${i})">${k.art}</g>` : k.art}</svg>`).join('')}</div>`;
+  return `<div class="herd" style="grid-template-columns:repeat(${k.per},1fr)" aria-hidden="true">${parts(n).map((p, i) => `<svg viewBox="${k.box}">${p < 1 ? `<clipPath id="cut-${kind}-${i}"><rect x="${x}" y="${y}" width="${(w * Math.max(0.12, p)).toFixed(2)}" height="${h}"/></clipPath><g clip-path="url(#cut-${kind}-${i})">${k.art}</g>` : k.art}</svg>`).join('')}</div>`;
 }
 const BODY = 'M6 62C4 44 26 30 66 26c44-4 92 2 132 14 24 7 44 11 62 11 10-1 18-8 24-19 3-5 9-3 9 3 0 8-2 14-6 19 8 2 15 7 19 14 3 5-1 9-6 7-12-5-24-9-37-9-30 4-52 14-82 22-44 11-104 12-142 0C18 81 8 74 6 62z';
 export function whale(share) {

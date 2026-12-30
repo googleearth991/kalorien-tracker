@@ -1,5 +1,6 @@
 // Suche: Name, Marke, Barcode, englische Namen und Oberbegriffe (Käse findet Gouda, cheese auch).
 import { norm } from './core.js';
+import { WORDS } from './foods2.js';
 
 const key = (s) => norm(s).replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u'); // Kaese = Käse
 const EN_RAW = `Apfel=apple;Banane=banana;Birne=pear;Orange=orange;Mandarine=mandarin tangerine clementine;Zitrone=lemon;Grapefruit=grapefruit;Kiwi=kiwi;Erdbeeren=strawberries strawberry;Himbeeren=raspberries raspberry;Heidelbeeren=blueberries blueberry blaubeeren;Brombeeren=blackberries blackberry;Weintrauben=grapes;Kirschen, süß=cherries cherry;Pflaume=plum;Pfirsich=peach;Nektarine=nectarine;Aprikose=apricot;Mango=mango;Ananas=pineapple;Wassermelone=watermelon;Honigmelone=honeydew melon;Granatapfelkerne=pomegranate;Datteln, getrocknet=dates date;Rosinen=raisins
@@ -17,6 +18,7 @@ Ketchup=ketchup;Mayonnaise=mayonnaise mayo;Senf, mittelscharf=mustard;Sojasoße=
 Wasser=water;Kaffee, schwarz=black coffee;Tee, ungesüßt=tea;Apfelsaft=apple juice;Orangensaft=orange juice;Cola=coke cola;Cola, zuckerfrei=diet coke zero sugar free light;Bier, Pils=beer;Bier, alkoholfrei=non alcoholic beer;Rotwein, trocken=red wine;Weißwein, trocken=white wine
 Pizza Margherita=pizza;Döner im Fladenbrot=doner kebab;Hamburger=burger;Currywurst mit Soße=curry sausage;Sushi, gemischt=sushi;Whey-Proteinpulver=whey protein powder eiweißpulver`;
 export const EN = new Map(EN_RAW.split(/[;\n]/).map((x) => { const [a, b] = x.split('='); return [a, key(b)]; }));
+for (const [a, b] of WORDS) EN.set(a, key(b));
 
 // Oberbegriffe (deutsch und englisch) | Wortteile, die dazugehören
 const GROUPS = `Käse cheese|gouda emmental cheddar edamer mozzarella feta parmesan camembert halloumi brie gorgonzola raclette tilsit bergkäse butterkäse frischkäse hüttenkäse schmelzkäse reibekäse ricotta mascarpone gruyere pecorino manchego maasdamer leerdammer appenzeller babybel burrata hirtenkäse schafskäse ziegenkäse roquefort limburger harzer
@@ -56,6 +58,8 @@ Getränke Getränk drinks beverages|wasser kaffee tee saft apfelsaft orangensaft
 Saft juice|apfelsaft orangensaft
 Alkohol alcohol|bier rotwein weisswein
 Wein wine|rotwein weisswein
+Gericht Gerichte Mahlzeit dish meal|pizza döner hamburger currywurst sushi
+Suppe soup|suppe eintopf
 Fastfood|pizza döner hamburger currywurst pommes
 Vegan vegetarisch|tofu tempeh edamame linsen kichererbsen bohnen
 Protein Eiweiß|whey magerquark skyr hüttenkäse hähnchenbrust putenbrust thunfisch eiklar tofu garnelen`

@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -112,23 +112,25 @@ function viewStats() {
   for (const e of S.entries.values()) by.has(e.date) ? by.get(e.date).push(e) : by.set(e.date, [e]);
   const p = T.period(new Map([...by].map(([k, es]) => [k, total(es)])), ST.range, ST.at || today(), today(), C.ALL);
   const nav = ST.range === 'all' ? `<div class="day"><span class="d">${p.title}<small>${p.sub}</small></span></div>` : `<div class="day"><button class="icon-btn" data-act="st-move" data-v="-1" aria-label="Zurück" ${p.prev ? '' : 'disabled'}>${I.left}</button><button class="d" data-act="st-now" aria-label="${p.title}, zum aktuellen Zeitraum springen">${p.title}${p.sub ? `<small>${p.sub}</small>` : ''}</button><button class="icon-btn" data-act="st-move" data-v="1" aria-label="Vor" ${p.next ? '' : 'disabled'}>${I.right}</button></div>`;
-  const top = `<div class="seg" role="group" aria-label="Zeitraum">${T.RANGES.map(([k, l]) => `<button data-act="st-range" data-v="${k}" aria-pressed="${k === ST.range}">${l}</button>`).join('')}</div>${nav}`;
+  const top = `<div class="pills" role="group" aria-label="Zeitraum">${T.RANGES.map(([k, l]) => `<button data-act="st-range" data-v="${k}" aria-pressed="${k === ST.range}">${l}</button>`).join('')}</div>${nav}`;
   stat = { p, c: {} };
   if (!p.inside.length) return top + '<p class="none" style="text-align:center;padding:40px 0">In diesem Zeitraum ist nichts eingetragen.</p>';
   const rng = (k) => ` · WHO ${n0(who[k][0])}–${n0(who[k][1])} g`;
   const DEF = [['kcal', 'over', g.kcal, 'Ziel'], ['p', 'under', g.pmin, 'Mindestens', ` · Ziel ${n0(g.p)} g`], ['c', null, g.c, 'Ziel', rng('c')], ['f', null, g.f, 'Ziel', rng('f')], ['s', null, g.s, 'Höchstens'], ['sa', null, g.sa, 'Höchstens'], ['sf', null, g.sf, 'Höchstens'], ['fb', null, g.fb, 'Mindestens']];
-  return top + `<div class="charts">${DEF.map(([k, bad, ref, word, more = '']) => {
+  const kg = p.inside.reduce((a, d) => a + by.get(d).reduce((x, e) => x + e.amount, 0), 0) / 1000, z = eaten(kg);
+  return top + `<button class="teaser" data-act="zoo">${Z.icon(z.id)}<span><b>${z.num} ${z.name}</b> gegessen</span>${chev}</button><div class="charts">${DEF.map(([k, bad, ref, word, more = '']) => {
     const max = T.top(Math.max(ref * 1.25, k === 'p' ? g.p * 1.1 : 0, ...p.points.map((x) => x.v ? x.v[k] : 0)), k);
     stat.c[k] = { max, bad, ref };
     return `<section class="card ch"><div class="row between"><h2>${LBL[k]}</h2><b class="cv" id="v-${k}"></b></div><div class="row between sub small"><span>${word} ${fmt(k, ref)} ${unit(k)}${more}</span><span id="l-${k}"></span></div>
-    ${T.chart(k, p.points, p.ticks, { ref, bad, max, fmt: n1, name: LBL[k] })}</section>`; }).join('')}</div>${zoo(p, p.inside.reduce((a, d) => a + by.get(d).reduce((x, e) => x + e.amount, 0), 0) / 1000)}`;
+    ${T.chart(k, p.points, p.ticks, { ref, bad, max, fmt: n1, name: LBL[k] })}</section>`; }).join('')}</div>${zoo(p, kg)}`;
 }
+const eaten = (kg) => { const id = Z.FOR[ST.range], k = Z.KINDS[id], n = kg / k.kg, num = n < 0.1 ? n.toLocaleString('de-DE', { maximumSignificantDigits: 2 }) : n1(n); return { id, k, num, name: num === '1' ? k.one : k.many }; };
 // Gegessenes Gewicht in Tieren, darunter der Anteil an einem Blauwal
 function zoo(p, kg) {
-  const id = Z.FOR[ST.range], k = Z.KINDS[id], n = kg / k.kg, sig = (x) => x.toLocaleString('de-DE', { maximumSignificantDigits: 2 });
-  const num = n < 0.1 ? sig(n) : n1(n), now = p.to >= today();
-  const when = ST.range === 'all' ? 'insgesamt' : ST.range === 'week' ? (now ? 'diese Woche' : p.title === 'Letzte Woche' ? 'letzte Woche' : `in der Woche ${p.title}`) : ST.range === 'month' ? (now ? 'diesen Monat' : `im ${p.title}`) : now ? 'dieses Jahr' : `im Jahr ${p.title}`;
-  return `<section class="card zoo"><h2>Du hast ${when} ${num} ${num === '1' ? k.one : k.many} gegessen</h2><p class="small">${kg < 10 ? n1(kg) : n0(kg)} kg Essen und Trinken</p>${Z.herd(id, n)}
+  const { id, k, num } = eaten(kg), n = kg / k.kg, sig = (x) => x.toLocaleString('de-DE', { maximumSignificantDigits: 2 });
+  const now = p.to >= today();
+  const when = ST.range === 'all' ? 'insgesamt' : ST.range === 'week' ? (now ? 'diese Woche' : p.title.startsWith('Letzte') ? 'letzte Woche' : `in ${p.title}`) : ST.range === 'month' ? (now ? 'diesen Monat' : `im ${p.title}`) : now ? 'dieses Jahr' : `im Jahr ${p.title}`;
+  return `<section class="card zoo" id="zoo"><h2>Du hast ${when} ${num} ${num === '1' ? k.one : k.many} gegessen</h2><p class="small">${kg < 10 ? n1(kg) : n0(kg)} kg Essen und Trinken</p>${Z.herd(id, n)}
   <h2>Das entspricht ${sig(kg / Z.WHALE * 100)} % von einem Blauwal</h2>${Z.whale(kg / Z.WHALE)}</section>`;
 }
 // Wert ablesen: i = Punkt, null = Durchschnitt
@@ -191,7 +193,7 @@ const cell = (t, id, s = '') => `<div class="item" style="cursor:default"><div c
 function nerds() {
   const d = DBS(), row = (k) => `<button class="item" data-act="page" data-v="db-${k}"><div class="grow"><b>${d[k].name}</b><span>${n0(d[k].rows.length)} ${d[k].rows.length === 1 ? 'Eintrag' : 'Einträge'}</span></div>${chev}</button>`;
   measure();
-  return `<h2 class="h-sec" style="margin-top:0">Speicherplatz</h2><div class="list">${cell('Diese App', 'n-sum')}${cell('App-Dateien', 'n-app', 'Damit sie offline startet')}${cell('Deine Daten', 'n-data', 'Ungefähr')}${cell('Alle deine Apps zusammen', 'n-all', 'Teilen sich einen Speicher')}${cell('Vor Aufräumen geschützt', 'n-safe', 'Sonst löscht der Browser bei Platznot')}</div>
+  return `<h2 class="h-sec" style="margin-top:0">Speicherplatz</h2><div class="list">${cell('App-Dateien', 'n-app', 'Damit sie offline startet')}${cell('Deine Daten', 'n-data', 'Ungefähr')}${cell('App Gesamt', 'n-sum', 'App-Dateien und deine Daten')}${cell('Vor Aufräumen geschützt', 'n-safe', 'Sonst löscht der Browser bei Platznot')}</div>
   <h2 class="h-sec">5 Datenbanken</h2><p class="sub small" style="margin-top:4px">4 auf dem Handy, 1 online</p>
   <div class="list">${['products', 'entries', 'meta', 'base'].map(row).join('')}</div>
   <div class="list"><a class="item" href="https://de.openfoodfacts.org/" target="_blank" rel="noopener noreferrer"><div class="grow"><b>Open Food Facts</b><span>Online, für gescannte Barcodes</span></div><span class="sub small">Öffnen ↗</span></a></div>`;
@@ -200,9 +202,9 @@ async function measure() {
   const put = (id, t) => { const e = $('#' + id); if (e) e.textContent = t; };
   // Nur eigene Caches: Alle Apps dieser Adresse teilen sich den Speicher
   let app = 0; try { for (const c of (await caches.keys()).filter((x) => x.startsWith('kalorien-'))) { const o = await caches.open(c); for (const r of await o.keys()) app += (await (await o.match(r)).blob()).size; } } catch (e) { console.warn('Caches', e); app = null; }
-  const data = new Blob([JSON.stringify([[...S.products.values()], [...S.entries.values()], S.goals, S.profile, S.portions])]).size, est = await navigator.storage?.estimate?.().catch(() => null), safe = await navigator.storage?.persisted?.().catch(() => null);
+  const data = new Blob([JSON.stringify([[...S.products.values()], [...S.entries.values()], S.goals, S.profile, S.portions])]).size, safe = await navigator.storage?.persisted?.().catch(() => null);
   put('n-app', app === null ? 'unbekannt' : size(app)); put('n-data', size(data)); put('n-sum', app === null ? 'unbekannt' : size(app + data));
-  put('n-all', est?.usage === undefined ? 'unbekannt' : size(est.usage)); put('n-safe', safe === null || safe === undefined ? 'unbekannt' : safe ? 'Ja' : 'Nein');
+  put('n-safe', safe === null || safe === undefined ? 'unbekannt' : safe ? 'Ja' : 'Nein');
 }
 const legend = () => {
   const li = (sym, t, d) => `<li><span class="sym">${sym}</span><div><b>${t}</b><p>${d}</p></div></li>`, num = (c, t) => `<b style="color:${c}">${t}</b>`;
@@ -220,7 +222,7 @@ const legend = () => {
   ${li(line('#6a6a6a', '1 6'), 'Gepunktete Verbindung', 'Dazwischen liegen Tage ohne Einträge. Sie zählen nicht in den Durchschnitt.')}
   ${li(dot('#181818', T.GREEN), 'Hohler Punkt', 'Heute, der Tag läuft noch. Er zählt erst ab morgen in den Durchschnitt.')}</ul>
   <p style="margin-top:12px">Bei Jahr und langen Zeiträumen steht jeder Punkt für den Tagesdurchschnitt eines Monats. Tippe in ein Diagramm, um einzelne Werte abzulesen. Für alle Zeiträume gelten deine aktuellen Ziele.</p></section>
-  <section class="card"><h3>Tiere</h3><p>Verglichen wird das Gewicht von allem, was du eingetragen hast, auch Getränke (1 ml zählt als 1 g). Gerechnet wird mit 4,5 kg pro Katze, 75 kg pro Schaf, 700 kg pro Kuh und 150 Tonnen pro Blauwal. Unter 1 % ist der orange Streifen im Wal etwas breiter gezeichnet, damit du ihn siehst.</p></section>
+  <section class="card"><h3>Tiere</h3><p>Verglichen wird das Gewicht von allem, was du eingetragen hast, auch Getränke (1 ml zählt als 1 g). Gerechnet wird mit 4,5 kg pro Katze, 75 kg pro Schaf, 700 kg pro Kuh und 150 Tonnen pro Blauwal. Sehr kleine Anteile sind etwas breiter gezeichnet, damit du sie siehst. Es gilt die Zahl darüber.</p></section>
   <section class="card"><h3>Fehlende Angaben</h3><p>Bei manchen Produkten fehlen einzelne Werte, oft Ballaststoffe oder Salz. Sie zählen dann nicht mit, deine echte Summe ist also eher höher. Ergänzen kannst du sie unter „Meine Produkte“.</p></section>
   <section class="card"><h3>Zucker</h3><p>Die WHO-Grenze meint zugesetzten Zucker, Honig und Säfte. Die App kennt nur den Gesamtzucker, also auch den aus Obst und Milch. Viel Obst kann die Zahl deshalb gelb machen.</p></section></div>`;
 };
@@ -541,7 +543,8 @@ const A = {
   day(b) { const d = shift(S.date, Number(b.dataset.v)); if (d <= today()) { S.date = d; openMeals.clear(); render(); } }, today() { S.date = today(); openMeals.clear(); render(); },
   fold(b) { const m = b.dataset.v; openMeals.has(m) ? openMeals.delete(m) : openMeals.add(m); render(); $(`.mtog[data-v=${m}]`).focus({ preventScroll: true }); },
   raw(b) { const r = dbRows[b.dataset.v]; sheet(head(r[0], 'Rohdaten') + `<pre class="raw">${esc(JSON.stringify(r[2], null, 2))}</pre>`); },
-  'st-range'(b) { ST.range = b.dataset.v; ST.at = null; render(); $(`.seg [data-v=${ST.range}]`).focus({ preventScroll: true }); },
+  zoo() { $('#zoo').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth', block: 'center' }); },
+  'st-range'(b) { ST.range = b.dataset.v; ST.at = null; render(); $(`.pills [data-v=${ST.range}]`).focus({ preventScroll: true }); },
   'st-move'(b) { ST.at = T.move(ST.range, ST.at || today(), Number(b.dataset.v)); render(); }, 'st-now'() { ST.at = null; render(); },
   search(b) { ctx.meal = b.dataset.meal || null; openSearch(); },
   scan(b) { if (!b.dataset.keep) ctx.meal = null; openScan(); },
