@@ -149,15 +149,17 @@ export function whoGoals(g) {
   return o;
 }
 export const ACT = [[1.2, 'Kaum aktiv, überwiegend sitzend'], [1.375, 'Leicht aktiv, 1–3× Sport pro Woche'], [1.55, 'Aktiv, 3–5× Sport pro Woche'], [1.725, 'Sehr aktiv, fast täglich Sport']];
-export const AIMS = [['cut', 'Abnehmen', -400, 1.8], ['keep', 'Gewicht halten', 0, 1.8], ['bulk', 'Muskelaufbau', 300, 2]]; // kcal, Protein g/kg
+export const AIMS = [['cut', 'Abnehmen', -400, 1.8], ['keep', 'Gewicht halten', 0, 1.8], ['bulk', 'Muskelaufbau', 300, 2], ['defi', 'Defi-Phase', -400, 2.3, 1.9]]; // kcal, Protein g/kg, Protein-Minimum g/kg
 // Mifflin-St.-Jeor-Formel, Protein je nach Ziel, Fett 0,9 g/kg innerhalb von 15–30 % der Energie, Rest Kohlenhydrate
 export function calcGoals({ sex, weight, height, age, act, aim }) {
   const bmr = 10 * weight + 6.25 * height - 5 * age + (sex === 'm' ? 5 : -161);
-  const tdee = bmr * act, [, , delta, prot] = AIMS.find((a) => a[0] === aim);
+  const tdee = bmr * act, [, , delta, prot, least] = AIMS.find((a) => a[0] === aim);
   const floor = sex === 'm' ? 1500 : 1200;
   const kcal = Math.round(Math.max(delta < 0 ? Math.min(floor, tdee) : 0, tdee + delta) / 10) * 10;
-  const p = Math.round(prot * weight), [lo, hi] = whoRange(kcal).f, f = Math.round(Math.min(hi, Math.max(lo, 0.9 * weight)));
-  return { tdee: Math.round(tdee), goals: { kcal, p, f, c: Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4)), ...moreGoals(kcal), who: 1 } };
+  // Defi-Phase: Die Studien gelten für Menschen ohne starkes Übergewicht, deshalb zählt das Gewicht nur bis BMI 30
+  const ref = least ? Math.min(weight, 30 * (height / 100) ** 2) : weight;
+  const p = Math.round(prot * ref), [lo, hi] = whoRange(kcal).f, f = Math.round(Math.min(hi, Math.max(lo, 0.9 * weight)));
+  return { tdee: Math.round(tdee), goals: { kcal, p, f, c: Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4)), ...moreGoals(kcal), ...(least && { pmin: Math.round(least * ref) }), who: 1 } };
 }
 
 export function buildPrompt(ean) {

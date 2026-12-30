@@ -53,6 +53,9 @@ Veganes Hack|174 17 8 5.5 1 6 .9 1.3|100 Portion|vegan mince ground
 Veganer Burger-Patty|211 17 13 4 1 5 3 1.2|100 Stück|vegan burger patty
 Sojajoghurt, natur|48 4 2.3 2.2 2 .8 .4 .1|150 Becher|soy yogurt yoghurt vegan
 Proteinpulver, vegan|378 75 6 4 1 4 1.2 2.5|30 Portion|vegan pea protein powder eiweißpulver
+ESN ISOCLEAR|345 83 0 2 .3 0 0 .12|30 Portion|iso clear isoclear whey isolate protein powder eiweißpulver proteinpulver
+ESN Designer Whey|373 76 4.5 6.5 5 1 2.3 .9|30 Portion|designer whey protein powder eiweißpulver proteinpulver
+ESN Basic Whey|397 74 7.8 7.7 6.2 0 5.2 .65|30 Portion|basic whey protein powder eiweißpulver proteinpulver
 Roggenbrot|221 6 1.1 43 3 7.5 .2 1.2|50 Scheibe|rye bread
 Dinkelbrot|240 9 2 44 2 5 .3 1.2|50 Scheibe|spelt bread
 Ciabatta|266 8.5 3 50 2 2.8 .5 1.4|50 Scheibe|ciabatta bread brot
