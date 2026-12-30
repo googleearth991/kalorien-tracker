@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.9.1';
+const VERSION = '0.10.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -75,11 +75,12 @@ const fmt = (k, x) => k === 'sa' ? n1(x) : n0(x);
 // Kalorienbalken: bis 90 % grün, bis zum Ziel orange, darüber rot
 const bar = (v, g) => `<div class="track"><i class="${v > g ? 'over' : pct(v, g) >= 90 ? 'near' : ''}" style="width:${Math.min(100, pct(v, g))}%"></i></div>`;
 const barsOn = () => C.BARS.filter((k) => S.settings?.bars?.[k] === true); // ab Werk alle aus
+const hidden = (k) => S.settings?.hide?.[k] === true; // 'kcal' oder 'web', ab Werk beides sichtbar
 function nutRow(k, v, g) {
-  const b = C.nutBar(k, v, g), zone = b.min !== null, short = { under: `noch ${n0(b.diff)} g bis Min.`, left: `noch ${n0(b.diff)} g bis Max.`, in: b.max === null ? 'Minimum erreicht' : 'im Zielbereich', over: `${n0(b.diff)} g über Max.` }[b.say];
-  return `<div class="nut" role="img" aria-label="${LBL[k]} ${n0(v)} g, ${short.replace('Min.', 'zum Minimum').replace('bis Max.', 'bis zum Maximum').replace('über Max.', 'über dem Maximum')}. ${[zone && `Minimum ${n0(b.min)} g`, b.max !== null && `Maximum ${n0(b.max)} g`].filter(Boolean).join(', ')}"><div class="row between"><span><b>${n0(v)} g</b> ${LBL[k]}</span><span class="small sub">${short}</span></div>
+  const b = C.nutBar(k, v, g), zone = b.min !== null, short = { under: `noch ${fmt(k, b.diff)} g bis Min.`, left: `noch ${fmt(k, b.diff)} g bis Max.`, in: b.max === null ? 'Minimum erreicht' : 'im Zielbereich', over: `${fmt(k, b.diff)} g über Max.` }[b.say];
+  return `<div class="nut" role="img" aria-label="${LBL[k]} ${fmt(k, v)} g, ${short.replace('Min.', 'zum Minimum').replace('bis Max.', 'bis zum Maximum').replace('über Max.', 'über dem Maximum')}. ${[zone && `Minimum ${fmt(k, b.min)} g`, b.max !== null && `Maximum ${fmt(k, b.max)} g`].filter(Boolean).join(', ')}"><div class="row between"><span><b>${fmt(k, v)} g</b> ${LBL[k]}</span><span class="small sub">${short}</span></div>
   <div class="pbar"><div class="track">${zone ? `<u style="left:${b.from}%;width:${b.to - b.from}%"></u>` : ''}<i class="${b.color}" style="width:${b.at}%"></i></div>${zone ? `<s style="left:${b.from}%"></s>` : ''}${b.max === null ? '' : `<s style="left:${b.to}%"></s>`}</div>
-  <div class="plab">${zone ? `<span style="right:${100 - b.from}%">Min. ${n0(b.min)}</span>` : ''}${b.max === null ? '' : `<span style="left:${b.to}%">Max. ${n0(b.max)}</span>`}</div></div>`;
+  <div class="plab">${zone ? `<span style="right:${100 - b.from}%">Min. ${fmt(k, b.min)}</span>` : ''}${b.max === null ? '' : `<span style="left:${b.to}%">Max. ${fmt(k, b.max)}</span>`}</div></div>`;
 }
 function entryRow(e, act) {
   const x = C.scale(e.n, e.amount);
@@ -88,8 +89,10 @@ function entryRow(e, act) {
 }
 function viewLog() {
   const es = dayEntries(), t = total(es), g = goals(), rest = g.kcal - t.kcal;
-  return dayBar() + `<section class="card sum" style="--bars:${barsOn().length}"><div class="row between" style="align-items:flex-end"><div class="left"><b class="big">${n0(Math.abs(rest))}</b><span class="sub">${rest >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</span></div>
-  <div class="sub small" style="text-align:right">${n0(t.kcal)} gegessen<br>${n0(g.kcal)} Ziel</div></div><div style="margin-top:10px">${bar(t.kcal, g.kcal)}</div>${barsOn().map((k) => nutRow(k, t[k] ?? 0, g)).join('')}${web(t, g)}</section>
+  const bars = barsOn(), kc = !hidden('kcal'), wb = !hidden('web');
+  const head = kc ? `<div class="kcal"><div class="row between" style="align-items:flex-end"><div class="left"><b class="big">${n0(Math.abs(rest))}</b><span class="sub">${rest >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</span></div>
+  <div class="sub small" style="text-align:right">${n0(t.kcal)} gegessen<br>${n0(g.kcal)} Ziel</div></div><div style="margin-top:10px">${bar(t.kcal, g.kcal)}</div></div>` : '';
+  return dayBar() + (kc || wb || bars.length ? `<section class="card sum" style="--used:${bars.length * 70 + (kc ? (bars.length ? 23 : 0) : -90)}px">${head}${bars.map((k) => nutRow(k, t[k] ?? 0, g)).join('')}${wb ? web(t, g) : ''}</section>` : '') + `
   <div class="acts"><button class="btn primary" data-act="scan">${I.scan}Barcode scannen</button><button class="btn" data-act="search">${I.search}Suchen</button><button class="btn" data-act="new">${I.plus}Neues Produkt</button></div>
   ${S.goals ? '' : `<button class="banner" data-act="page" data-v="goals"><div class="grow"><b>Eigene Tagesziele festlegen</b><span>Bis dahin gelten WHO-Richtwerte (2.000 kcal).</span></div>${chev}</button>`}
   <div class="meals">${C.MEALS.map(([m, name]) => {
@@ -171,9 +174,13 @@ function viewHub() {
     <section class="card"><h3>Produkt-Datenbank</h3><p>${n0(S.products.size)} gespeicherte Produkte. Zum Teilen mit anderen, ohne dein Tagebuch. Beim Import werden bekannte Produkte übersprungen und neue ergänzt.</p><div class="two"><button class="btn" data-act="export" data-v="products">Exportieren</button><button class="btn" data-act="import">Importieren</button></div></section>
     <section class="card"><h3>Meine Daten</h3><p>${n0(S.entries.size)} Tagebuch-Einträge, dazu Ziele und Produkte. Als Sicherung oder für ein neues Handy. Vorhandenes wird beim Import nie überschrieben.</p><div class="two"><button class="btn" data-act="export" data-v="all">Exportieren</button><button class="btn" data-act="import">Importieren</button></div></section>
     <p class="note">Alles liegt nur auf diesem Gerät. Löschst du die Browserdaten oder verlierst das Handy, ist es ohne Export weg.</p></div>`;
-  if (S.page === 'settings') return hubHead('Einstellungen') + `<p class="sub small" style="margin-bottom:10px">Leisten beim Erfassen, untereinander unter den Kalorien.</p>
-    <div class="list">${C.BARS.map((k) => { const [lo, hi] = C.barRange(k, goals()); return `<button class="item" role="switch" aria-checked="${barsOn().includes(k)}" data-act="set-bar" data-v="${k}"><div class="grow"><b>${LBL[k]}</b><span>${hi === null ? `Mindestens ${n0(lo)} g` : lo === null ? `Höchstens ${n0(hi)} g` : `Zielbereich ${n0(lo)} bis ${n0(hi)} g`}</span></div><span class="switch" aria-hidden="true"></span></button>`; }).join('')}</div>
+  if (S.page === 'settings') {
+    const g = goals(), sw = (v, on, name, sub) => `<button class="item" role="switch" aria-checked="${on}" data-act="set-view" data-v="${v}"><div class="grow"><b>${name}</b><span>${sub}</span></div><span class="switch" aria-hidden="true"></span></button>`;
+    return hubHead('Einstellungen') + `<p class="sub small" style="margin-bottom:10px">Was du beim Erfassen siehst. Eingeschaltete Leisten stehen untereinander unter den Kalorien.</p>
+    <div class="list">${C.BARS.map((k) => { const [lo, hi] = C.barRange(k, g); return sw(k, barsOn().includes(k), LBL[k], hi === null ? `Mindestens ${fmt(k, lo)} g` : lo === null ? `Höchstens ${fmt(k, hi)} g` : `Zielbereich ${fmt(k, lo)} bis ${fmt(k, hi)} g`); }).join('')}
+    ${sw('hide-kcal', hidden('kcal'), 'Kalorien ausblenden', 'Zahl und Balken ganz oben')}${sw('hide-web', hidden('web'), 'Netzdiagramm ausblenden', 'Diagramm mit den Prozentwerten')}</div>
     <p class="foot">Die Werte richten sich nach deinen Tageszielen.</p>`;
+  }
   if (S.page === 'legend') return hubHead('Legende') + legend();
   if (S.page === 'nerds') return hubHead('Statistiken für Nerds') + nerds();
   if (S.page?.startsWith('db-')) { const d = DBS()[S.page.slice(3)]; return hubHead(d.name) + `<p class="sub small" style="margin-bottom:10px">${d.info} Tippe einen Eintrag an, um die Rohdaten zu sehen.</p>${d.rows.length > 10 ? '<input class="inp" id="dq" type="search" placeholder="Durchsuchen" aria-label="Datenbank durchsuchen">' : ''}<div id="dlist">${dbList('')}</div>`; }
@@ -182,7 +189,7 @@ function viewHub() {
     <section class="card"><h3>Wie Tagesziele berechnet werden</h3><p>Grundumsatz nach Mifflin-St. Jeor mal Aktivität: von 1,2 ohne Sport bis 1,9 bei mehr als 7 Aktivitäten pro Woche, gleichmäßig verteilt. Gemeint ist ein Alltag, in dem du überwiegend sitzt. Abnehmen −400 kcal, Muskelaufbau +300 kcal. Protein 1,8 g (Muskelaufbau 2 g) und Fett bis 0,9 g pro kg Körpergewicht, der Rest sind Kohlenhydrate.</p><p style="margin-top:8px">Defi-Phase: −400 kcal, 2 g Protein und mindestens 1,6 g pro kg Körpergewicht, damit beim Fettabbau möglichst viel Muskelmasse bleibt. Bei starkem Übergewicht zählt das Gewicht nur bis BMI 30. Voraussetzung ist Krafttraining. Grundlage: Pasiakos 2013, Hector und Phillips 2018, Murphy und Koehler 2021, Refalo 2025.</p><p style="margin-top:8px">Grenzen nach WHO (Healthy diet, Januar 2026): Fett 15–30 % der Energie, gesättigte Fette und zugesetzter Zucker je höchstens 10 %, Salz unter 5 g, Ballaststoffe ab 25 g, Protein ab 10 %. Beim Protein liegt der Vorschlag bewusst höher, passend für Sport. Das ist eine Schätzung, kein medizinischer Rat.</p></section></div>`;
   return `<h1 class="h1" style="margin:4px 0 14px">Zentrale</h1><div class="list">
   ${hubRow('goals', I.goal, 'Tagesziele', S.goals ? `${n0(S.goals.kcal)} kcal · ${n0(S.goals.p)} g Protein` : 'Noch nicht festgelegt')}
-  ${hubRow('settings', I.settings, 'Einstellungen', 'Leisten beim Erfassen')}
+  ${hubRow('settings', I.settings, 'Einstellungen', 'Anzeige beim Erfassen')}
   ${hubRow('products', I.box, 'Meine Produkte', `${n0(S.products.size)} gespeichert`)}
   ${hubRow('data', I.data, 'Import und Export', 'Datenbank teilen, Daten sichern')}
   ${hubRow('legend', I.legend, 'Legende', 'Farben und Zeichen erklärt')}
@@ -229,7 +236,7 @@ const legend = () => {
   <section class="card"><h3>Protein-Leiste</h3><ul class="leg">
   ${li(line(T.RED), 'Rot', 'Unter 70 % des Minimums.')}${li(line('#f5c451'), 'Gelb', 'Ab 70 % des Minimums, oder über dem Maximum.')}${li(line(T.GREEN), 'Grün', 'Im Zielbereich.')}
   ${li(line('#b3b3b3', '4 6'), 'Gestrichelte Striche', 'Links „Protein mindestens“, rechts „Protein“ aus deinen Tageszielen.')}</ul></section>
-  <section class="card"><h3>Leisten für Kohlenhydrate und Fett</h3><ul class="leg">
+  <section class="card"><h3>Leisten für Kohlenhydrate, Fett, Zucker, gesättigte Fette und Salz</h3><ul class="leg">
   ${li(line(T.GREEN), 'Grün', 'Unter 90 % des Maximums.')}${li(line('#f5c451'), 'Gelb', '90 bis 100 % des Maximums.')}${li(line(T.RED), 'Rot', 'Über dem Maximum.')}
   ${li(line('#b3b3b3', '4 6'), 'Gestrichelter Strich', 'Das Maximum, also dein Tagesziel.')}</ul>
   </section>
@@ -553,7 +560,8 @@ async function importFile(file) {
   let g = null, prof = null;
   if (!S.goals && j.ziele) { const c = Object.fromEntries(C.NUTS.map((k) => [k, C.num(j.ziele[k])])); for (const k of [...C.MORE, 'pmin']) { const v = C.num(j.ziele[k]); if (v > 0 && v <= 1500) c[k] = v; } if (j.ziele.who) c.who = 1; if (C.NUTS.every((k) => c[k] > 0 && c[k] <= 20000)) g = C.whoGoals(c); }
   if (!S.profile && j.profil) prof = cleanProfile(j.profil);
-  const se = !S.settings && j.einstellungen?.bars ? { bars: Object.fromEntries(C.BARS.map((k) => [k, j.einstellungen.bars[k] === true])) } : null;
+  const pick = (o, ks) => Object.fromEntries(ks.map((k) => [k, o?.[k] === true])), je = j.einstellungen;
+  const se = !S.settings && je && typeof je === 'object' ? { bars: pick(je.bars, C.BARS), hide: pick(je.hide, ['kcal', 'web']) } : null;
   const po = { ...S.portions };
   for (const [k, v] of Object.entries(j.stueckgewichte || {})) { const x = C.num(v); if (baseMap.has(k) && !po[k] && x > 0 && x <= 5000) po[k] = x; }
   try { await write((ps, es, me) => { me.put(po, 'portions'); m.add.forEach((p) => ps.put(p)); newE.forEach((e) => es.put(e)); if (g) me.put(g, 'goals'); if (prof) me.put(prof, 'profile'); if (se) me.put(se, 'settings'); }); } catch (err) { return fail(err); }
@@ -574,8 +582,9 @@ const A = {
   back() { history.back(); }, close: closeSheet,
   day(b) { const d = shift(S.date, Number(b.dataset.v)); if (d <= today()) { S.date = d; openMeals.clear(); render(); } }, today() { S.date = today(); openMeals.clear(); render(); },
   fold(b) { const m = b.dataset.v; openMeals.has(m) ? openMeals.delete(m) : openMeals.add(m); render(); $(`.mtog[data-v=${m}]`).focus({ preventScroll: true }); },
-  async 'set-bar'(b) {
-    const k = b.dataset.v, old = S.settings, on = !barsOn().includes(k), next = { ...old, bars: { ...old?.bars, [k]: on } };
+  async 'set-view'(b) {
+    const v = b.dataset.v, hide = v.startsWith('hide-'), group = hide ? 'hide' : 'bars', k = hide ? v.slice(5) : v;
+    const old = S.settings, on = !(old?.[group]?.[k] === true), next = { ...old, [group]: { ...old?.[group], [k]: on } };
     S.settings = next; b.setAttribute('aria-checked', on); // nur umschalten, damit der Knopf sichtbar gleitet
     try { await write((_, __, me) => me.put(next, 'settings')); } catch (err) { S.settings = old; b.setAttribute('aria-checked', !on); fail(err); }
   },
