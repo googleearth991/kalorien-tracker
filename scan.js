@@ -1,5 +1,7 @@
-// Barcode-Erkennung: Handy-eigener Erkenner (falls vorhanden) plus zxing, mit Schärfung gegen unscharfe Bilder.
+// Barcode-Erkennung mit drei Lesern: Handy-eigener Erkenner (falls vorhanden), zxing und der eigene Decoder für unscharfe Bilder (blur.js).
 import { cleanEan } from './core.js';
+import { tracker } from './blur.js';
+export { tracker };
 
 // Unscharf-Maskierung auf Graustufen. r: Radius, k: Stärke
 export function sharpen(rgba, W, H, r, k) {
@@ -62,13 +64,24 @@ export async function readFrame(cv, cx, pass) {
   out.push(await readZxing(await loadZx(), cx.getImageData(0, 0, cv.width, cv.height), pass));
   return out;
 }
+// Eigener Decoder im Hintergrund: nimmt ein neues Bild, sobald er mit dem letzten fertig ist
+export function blurReader() {
+  let w = null, idle = false, got = [], own = null;
+  const fallback = () => { w?.terminate(); w = null; own ||= tracker(); idle = true; };
+  try { w = new Worker(new URL('scan-worker.js', document.baseURI), { type: 'module' }); w.onmessage = ({ data }) => { idle = true; if (data !== 'bereit') got.push(data); }; w.onerror = (e) => { e.preventDefault?.(); fallback(); }; } catch { fallback(); }
+  return {
+    push(cv, cx) { if (!idle) return; const img = cx.getImageData(0, 0, cv.width, cv.height), m = { data: img.data, width: img.width, height: img.height }; if (w) { idle = false; w.postMessage(m, [img.data.buffer]); } else got.push(own(m)); },
+    take() { const l = got; got = []; return l; }, stop() { w?.terminate(); w = null; idle = false; }
+  };
+}
 export async function readPhoto(file) {
   const bmp = await createImageBitmap(file);
   for (const max of [1600, 1000]) {
     const f = Math.min(1, max / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas');
     cv.width = Math.round(bmp.width * f); cv.height = Math.round(bmp.height * f);
     const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
-    const vote = voter();
+    const vote = voter(), read = tracker(), img = cx.getImageData(0, 0, cv.width, cv.height);
+    for (let p = 0; p < 3; p++) { const [e, w] = read(img), hit = vote(e, w); if (hit) return hit; }
     for (let p = 0; p < 4; p++) for (const [e, w] of await readFrame(cv, cx, p)) { const hit = vote(e, w); if (hit) return hit; }
   }
   return null;

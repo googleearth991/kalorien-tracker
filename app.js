@@ -3,9 +3,9 @@ import * as C from './core.js';
 import * as T from './stats.js';
 import * as Z from './animals.js';
 import { matchScore } from './search.js';
-import { loadZx, readFrame, readPhoto, voter } from './scan.js';
+import { loadZx, readFrame, readPhoto, voter, blurReader } from './scan.js';
 
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -412,12 +412,12 @@ async function delEntry() {
 
 /* ---------- Scanner ---------- */
 async function openScan() {
-  let on = true, stream = null;
+  let on = true, stream = null, blur = null;
   sheet(head('Barcode scannen') + `<div class="cam off" id="cam"><video playsinline muted></video><div class="msg" id="camMsg">Kamera startet …</div></div>
   <form class="row" id="eanForm"><input class="inp grow" id="ean" inputmode="numeric" placeholder="Oder Nummer eintippen" aria-label="Barcode-Nummer" autocomplete="off"><button class="btn">Suchen</button></form>
   <div class="two"><button class="btn" data-act="scan-photo">Foto wählen</button><button class="btn" id="torch" hidden>${I.torch}Licht</button><button class="btn" id="zoom" hidden></button></div>
-  <p class="muted small">Etwa 15 cm Abstand halten, bis der Code scharf ist.</p>`,
-  { onclose: () => { on = false; stream?.getTracks().forEach((t) => t.stop()); } });
+  <p class="muted small" id="camTip">Etwa 15 cm Abstand halten. Der Code muss ganz im Bild sein.</p>`,
+  { onclose: () => { on = false; blur?.stop(); stream?.getTracks().forEach((t) => t.stop()); } });
   const v = $('#cam video'), msg = $('#camMsg'), cam = $('#cam');
   const say = (t) => { if (on) { msg.hidden = false; msg.textContent = t; cam.classList.add('off'); } };
   if (!navigator.mediaDevices?.getUserMedia) return say('Hier ist keine Kamera verfügbar. Tippe die Nummer ein oder wähle ein Foto.');
@@ -438,16 +438,18 @@ async function openScan() {
     const b = $('#zoom'); let z = 2; const go = () => { set({ zoom: Math.max(z, cap.zoom.min) }); b.textContent = `Zoom ${z}×`; };
     b.hidden = false; b.onclick = () => { z = z === 2 ? (cap.zoom.max >= 3 ? 3 : 1) : z === 3 ? 1 : 2; go(); }; go();
   }
-  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }), vote = voter();
+  const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true }), vote = voter(), t0 = Date.now(); let tip = false; blur = blurReader();
   for (let pass = 0; on; pass++) {
+    if (!tip && Date.now() - t0 > 6000) { tip = true; $('#camTip').textContent = 'Klappt es nicht? Halte das Handy etwas weiter weg oder schräger, damit nichts spiegelt, und schalte im Dunkeln das Licht ein.'; }
     const W = v.videoWidth, H = v.videoHeight;
     if (W) {
-      // Nur der sichtbare Bereich um den Rahmen (Vorschau ist 4:3 beschnitten)
-      const vw = Math.min(W, H * 4 / 3), vh = Math.min(H, W * 3 / 4), w = Math.round(vw * 0.96), h = Math.round(vh * 0.7), f = Math.min(1, 1280 / w);
+      // Der sichtbare Bereich (Vorschau ist 4:3 beschnitten), damit auch hochkant liegende Codes ganz drauf sind
+      const vw = Math.min(W, H * 4 / 3), vh = Math.min(H, W * 3 / 4), w = Math.round(vw * 0.96), h = Math.round(vh * 0.96), f = Math.min(1, 1280 / w);
       cv.width = Math.round(w * f); cv.height = Math.round(h * f); cx.drawImage(v, (W - w) / 2, (H - h) / 2, w, h, 0, 0, cv.width, cv.height);
+      blur.push(cv, cx);
       let reads; try { reads = await readFrame(cv, cx, pass); } catch (err) { return say(err.message); }
       if (!on) return;
-      for (const [e, weight] of reads) { const hit = vote(e, weight); if (hit) { navigator.vibrate?.(60); return lookup(hit); } }
+      for (const [e, weight] of [...reads, ...blur.take()]) { const hit = vote(e, weight); if (hit) { navigator.vibrate?.(60); return lookup(hit); } }
     }
     await new Promise((r) => setTimeout(r, 40));
   }
