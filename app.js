@@ -1,10 +1,11 @@
 import { FOODS } from './foods.js';
 import * as C from './core.js';
 import * as T from './stats.js';
+import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -69,7 +70,8 @@ const openMeals = new Set();     // nur im Speicher: nach jedem Neustart ist all
 const nOf = (e) => { const b = getProduct(e.pid)?.n || {}, n = { ...e.n }; for (const k of C.MORE) n[k] ??= b[k] ?? null; return n; };
 const total = (es) => C.sum(es.map((e) => ({ ...e, n: nOf(e) })));
 const fmt = (k, x) => k === 'sa' ? n1(x) : n0(x);
-const bar = (v, g, thin) => `<div class="track ${thin ? 'thin' : ''}"><i style="width:${Math.min(100, pct(v, g))}%"></i></div>`;
+// Kalorienbalken: bis 90 % grün, bis zum Ziel orange, darüber rot
+const bar = (v, g) => `<div class="track"><i class="${v > g ? 'over' : pct(v, g) >= 90 ? 'near' : ''}" style="width:${Math.min(100, pct(v, g))}%"></i></div>`;
 function entryRow(e, act) {
   const x = C.scale(e.n, e.amount);
   return `<button class="item" data-act="${act}" data-v="${esc(e.id)}"><div class="grow"><b>${esc(e.name)}</b><span>${e.count ? n1(e.count) + ' ' + esc(C.plural(e.piece, e.count)) + ' · ' : ''}${n1(e.amount)} ${e.unit}${e.brand ? ' · ' + esc(e.brand) : ''}</span></div>
@@ -119,7 +121,15 @@ function viewStats() {
     const max = T.top(Math.max(ref * 1.25, k === 'p' ? g.p * 1.1 : 0, ...p.points.map((x) => x.v ? x.v[k] : 0)), k);
     stat.c[k] = { max, bad, ref };
     return `<section class="card ch"><div class="row between"><h2>${LBL[k]}</h2><b class="cv" id="v-${k}"></b></div><div class="row between sub small"><span>${word} ${fmt(k, ref)} ${unit(k)}${more}</span><span id="l-${k}"></span></div>
-    ${T.chart(k, p.points, p.ticks, { ref, bad, max, fmt: n1, name: LBL[k] })}</section>`; }).join('')}</div>`;
+    ${T.chart(k, p.points, p.ticks, { ref, bad, max, fmt: n1, name: LBL[k] })}</section>`; }).join('')}</div>${zoo(p, p.inside.reduce((a, d) => a + by.get(d).reduce((x, e) => x + e.amount, 0), 0) / 1000)}`;
+}
+// Gegessenes Gewicht in Tieren, darunter der Anteil an einem Blauwal
+function zoo(p, kg) {
+  const id = Z.FOR[ST.range], k = Z.KINDS[id], n = kg / k.kg, sig = (x) => x.toLocaleString('de-DE', { maximumSignificantDigits: 2 });
+  const num = n < 0.1 ? sig(n) : n1(n), now = p.to >= today();
+  const when = ST.range === 'all' ? 'insgesamt' : ST.range === 'week' ? (now ? 'diese Woche' : p.title === 'Letzte Woche' ? 'letzte Woche' : `in der Woche ${p.title}`) : ST.range === 'month' ? (now ? 'diesen Monat' : `im ${p.title}`) : now ? 'dieses Jahr' : `im Jahr ${p.title}`;
+  return `<section class="card zoo"><h2>Du hast ${when} ${num} ${num === '1' ? k.one : k.many} gegessen</h2><p class="small">${kg < 10 ? n1(kg) : n0(kg)} kg Essen und Trinken</p>${Z.herd(id, n)}
+  <h2>Das entspricht ${sig(kg / Z.WHALE * 100)} % von einem Blauwal</h2>${Z.whale(kg / Z.WHALE)}</section>`;
 }
 // Wert ablesen: i = Punkt, null = Durchschnitt
 function readout(k, i) {
@@ -197,7 +207,9 @@ async function measure() {
 const legend = () => {
   const li = (sym, t, d) => `<li><span class="sym">${sym}</span><div><b>${t}</b><p>${d}</p></div></li>`, num = (c, t) => `<b style="color:${c}">${t}</b>`;
   const line = (c, dash = '') => `<svg viewBox="0 0 36 12"><path d="M2 6h32" stroke="${c}" stroke-width="3" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}"` : ''}/></svg>`, dot = (a, b) => `<svg viewBox="0 0 36 12"><circle cx="18" cy="6" r="4.5" fill="${a}" stroke="${b}" stroke-width="2"/></svg>`;
-  return `<div class="stack"><section class="card"><h3>Netzdiagramm</h3><ul class="leg">
+  return `<div class="stack"><section class="card"><h3>Kalorienbalken</h3><ul class="leg">
+  ${li(line(T.GREEN), 'Grün', 'Unter 90 % deines Kalorienziels.')}${li(line(T.PLAIN), 'Orange', '90 bis 100 %, du bist fast am Ziel.')}${li(line(T.RED), 'Rot', 'Über deinem Kalorienziel.')}</ul></section>
+  <section class="card"><h3>Netzdiagramm</h3><ul class="leg">
   ${li(num('#fff', '80 %'), 'Weiße Zahl', 'So viel vom Tagesziel hast du erreicht. Der äußere Ring sind 100 %.')}
   ${li(num('#f5c451', '120 %'), 'Gelbe Zahl', 'Du liegst über der Obergrenze. Das gibt es bei Zucker, Salz und gesättigten Fetten.')}</ul></section>
   <section class="card"><h3>Statistik</h3><ul class="leg">
@@ -208,6 +220,7 @@ const legend = () => {
   ${li(line('#6a6a6a', '1 6'), 'Gepunktete Verbindung', 'Dazwischen liegen Tage ohne Einträge. Sie zählen nicht in den Durchschnitt.')}
   ${li(dot('#181818', T.GREEN), 'Hohler Punkt', 'Heute, der Tag läuft noch. Er zählt erst ab morgen in den Durchschnitt.')}</ul>
   <p style="margin-top:12px">Bei Jahr und langen Zeiträumen steht jeder Punkt für den Tagesdurchschnitt eines Monats. Tippe in ein Diagramm, um einzelne Werte abzulesen. Für alle Zeiträume gelten deine aktuellen Ziele.</p></section>
+  <section class="card"><h3>Tiere</h3><p>Verglichen wird das Gewicht von allem, was du eingetragen hast, auch Getränke (1 ml zählt als 1 g). Gerechnet wird mit 4,5 kg pro Katze, 75 kg pro Schaf, 700 kg pro Kuh und 150 Tonnen pro Blauwal. Unter 1 % ist der orange Streifen im Wal etwas breiter gezeichnet, damit du ihn siehst.</p></section>
   <section class="card"><h3>Fehlende Angaben</h3><p>Bei manchen Produkten fehlen einzelne Werte, oft Ballaststoffe oder Salz. Sie zählen dann nicht mit, deine echte Summe ist also eher höher. Ergänzen kannst du sie unter „Meine Produkte“.</p></section>
   <section class="card"><h3>Zucker</h3><p>Die WHO-Grenze meint zugesetzten Zucker, Honig und Säfte. Die App kennt nur den Gesamtzucker, also auch den aus Obst und Milch. Viel Obst kann die Zahl deshalb gelb machen.</p></section></div>`;
 };

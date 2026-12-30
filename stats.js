@@ -46,7 +46,7 @@ export function top(x, k) {
   const p = 10 ** Math.floor(Math.log10(Math.max(x, 1e-6)));
   return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map((m) => m * p).find((m) => m >= x - 1e-9);
 }
-const GREEN = '#3ddc84', RED = '#f3727f', PLAIN = '#ff7a1a';
+const GREEN = '#45c986', RED = '#f25f6b', PLAIN = '#ff7a1a';
 export const X0 = 40, X1 = 320, Y0 = 14, Y1 = 132;
 export const xAt = (i, n) => n < 2 ? (X0 + X1) / 2 : X0 + 6 + i * (X1 - X0 - 12) / (n - 1);
 // ref: Bezugslinie. bad: 'over' | 'under' | null (ohne Bewertung). max: Ende der Y-Achse
