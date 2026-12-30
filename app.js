@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.6.1';
+const VERSION = '0.6.2';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -116,7 +116,7 @@ function viewStats() {
   stat = { p, c: {} };
   if (!p.inside.length) return top + '<p class="none" style="text-align:center;padding:40px 0">In diesem Zeitraum ist nichts eingetragen.</p>';
   const rng = (k) => ` · WHO ${n0(who[k][0])}–${n0(who[k][1])} g`;
-  const DEF = [['kcal', 'over', g.kcal, 'Ziel'], ['p', 'under', g.pmin, 'Mindestens', ` · Ziel ${n0(g.p)} g`], ['c', null, g.c, 'Ziel', rng('c')], ['f', null, g.f, 'Ziel', rng('f')], ['s', null, g.s, 'Höchstens'], ['sa', null, g.sa, 'Höchstens'], ['sf', null, g.sf, 'Höchstens'], ['fb', null, g.fb, 'Mindestens']];
+  const DEF = [['kcal', 'over', g.kcal, 'Ziel'], ['p', 'under', g.pmin, 'Mindestens', ` · Ziel ${n0(g.p)} g`], ['c', 'over', g.c, 'Ziel', rng('c')], ['f', 'over', g.f, 'Ziel', rng('f')], ['s', 'over', g.s, 'Höchstens'], ['sa', 'over', g.sa, 'Höchstens'], ['sf', 'over', g.sf, 'Höchstens'], ['fb', 'under', g.fb, 'Mindestens']];
   const kg = p.inside.reduce((a, d) => a + by.get(d).reduce((x, e) => x + e.amount, 0), 0) / 1000, z = eaten(kg);
   return top + `<button class="teaser" data-act="zoo">${Z.icon(z.id)}<span><b>${z.num} ${z.name}</b> gegessen</span>${chev}</button><div class="charts">${DEF.map(([k, bad, ref, word, more = '']) => {
     const max = T.top(Math.max(ref * 1.25, k === 'p' ? g.p * 1.1 : 0, ...p.points.map((x) => x.v ? x.v[k] : 0)), k);
@@ -215,9 +215,8 @@ const legend = () => {
   ${li(num('#fff', '80 %'), 'Weiße Zahl', 'So viel vom Tagesziel hast du erreicht. Der äußere Ring sind 100 %.')}
   ${li(num('#f5c451', '120 %'), 'Gelbe Zahl', 'Du liegst über der Obergrenze. Das gibt es bei Zucker, Salz und gesättigten Fetten.')}</ul></section>
   <section class="card"><h3>Statistik</h3><ul class="leg">
-  ${li(line(T.GREEN), 'Grüne Linie', 'Kalorien: höchstens dein Ziel. Protein: mindestens dein Minimum.')}
-  ${li(line(T.RED), 'Rote Linie', 'Kalorien: über dem Ziel. Protein: unter dem Minimum.')}
-  ${li(line(T.PLAIN), 'Orange Linie', 'Verlauf ohne Bewertung, bei allen anderen Nährwerten.')}
+  ${li(line(T.GREEN), 'Grüne Linie', 'Im Zielbereich: höchstens dein Ziel oder deine Obergrenze. Bei Protein und Ballaststoffen mindestens dein Mindestwert.')}
+  ${li(line(T.RED), 'Rote Linie', 'Außerhalb: über dem Ziel oder der Obergrenze. Bei Protein und Ballaststoffen unter dem Mindestwert.')}
   ${li(line('#b3b3b3', '4 6'), 'Gestrichelte Linie quer', 'Dein Ziel oder deine Grenze, einstellbar unter Tagesziele.')}
   ${li(line('#6a6a6a', '1 6'), 'Gepunktete Verbindung', 'Dazwischen liegen Tage ohne Einträge. Sie zählen nicht in den Durchschnitt.')}
   ${li(dot('#181818', T.GREEN), 'Hohler Punkt', 'Heute, der Tag läuft noch. Er zählt erst ab morgen in den Durchschnitt.')}</ul>
