@@ -1,9 +1,10 @@
 import { FOODS } from './foods.js';
 import * as C from './core.js';
+import * as T from './stats.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -16,7 +17,7 @@ const I = {
   left: svg('<path d="M15 5l-7 7 7 7"/>', 2.2), right: svg('<path d="M9 5l7 7-7 7"/>', 2.2), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   goal: svg('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/>'), box: svg('<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>'),
   data: svg('<path d="M7 20V5M3.500 8.500L7 5l3.500 3.500M17 4v15M13.500 15.500L17 19l3.500-3.500"/>'), info: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/>'),
-  copy: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'), torch: svg('<path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/>')
+  chip: svg('<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3V6M4.500 12c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3"/>'), legend: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>'), copy: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'), torch: svg('<path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/>')
 };
 const chev = I.right.replace('<svg', '<svg class="chev"');
 
@@ -61,7 +62,7 @@ function dayBar() {
   <button class="icon-btn" data-act="day" data-v="1" aria-label="Nächster Tag" ${S.date >= today() ? 'disabled' : ''}>${I.right}</button></div>`;
 }
 const pct = (v, g) => g > 0 ? v / g * 100 : 0;
-const LBL = { kcal: 'Kalorien', p: 'Protein', f: 'Fett', c: 'Kohlenhydrate', s: 'Zucker', fb: 'Ballaststoffe', sf: 'Gesättigte Fette', sa: 'Salz' };
+const LBL = { pmin: 'Protein mindestens', kcal: 'Kalorien', p: 'Protein', f: 'Fett', c: 'Kohlenhydrate', s: 'Zucker', fb: 'Ballaststoffe', sf: 'Gesättigte Fette', sa: 'Salz' };
 const LIMIT = ['s', 'sf', 'sa']; // hier ist das Ziel eine Obergrenze
 const openMeals = new Set();     // nur im Speicher: nach jedem Neustart ist alles zugeklappt
 // Ältere Einträge kennen Ballaststoffe & Co. noch nicht, dann gelten die Werte des Produkts.
@@ -77,51 +78,68 @@ function entryRow(e, act) {
 function viewLog() {
   const es = dayEntries(), t = total(es), g = goals(), rest = g.kcal - t.kcal;
   return dayBar() + `<section class="card sum"><div class="row between" style="align-items:flex-end"><div class="left"><b class="big">${n0(Math.abs(rest))}</b><span class="sub">${rest >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</span></div>
-  <div class="sub small" style="text-align:right">${n0(t.kcal)} gegessen<br>${n0(g.kcal)} Ziel</div></div><div style="margin-top:10px">${bar(t.kcal, g.kcal)}</div>${web(t, g, es)}</section>
+  <div class="sub small" style="text-align:right">${n0(t.kcal)} gegessen<br>${n0(g.kcal)} Ziel</div></div><div style="margin-top:10px">${bar(t.kcal, g.kcal)}</div>${web(t, g)}</section>
   <div class="acts"><button class="btn primary" data-act="scan">${I.scan}Barcode scannen</button><button class="btn" data-act="search">${I.search}Suchen</button><button class="btn" data-act="new">${I.plus}Neues Produkt</button></div>
-  ${S.goals ? '' : `<button class="banner" data-act="page" data-v="goals"><div class="grow"><b>Eigene Tagesziele festlegen</b><span>Bis dahin gelten die EU-Referenzmengen (2.000 kcal).</span></div>${chev}</button>`}
+  ${S.goals ? '' : `<button class="banner" data-act="page" data-v="goals"><div class="grow"><b>Eigene Tagesziele festlegen</b><span>Bis dahin gelten WHO-Richtwerte (2.000 kcal).</span></div>${chev}</button>`}
   <div class="meals">${C.MEALS.map(([m, name]) => {
     const l = es.filter((e) => e.meal === m), on = openMeals.has(m) && l.length > 0, x = C.sum(l);
     return `<section class="meal ${on ? 'on' : ''}"><div class="mhead"><button class="mtog" data-act="fold" data-v="${m}" aria-expanded="${on}" ${l.length ? '' : 'disabled'}><span class="fold">${l.length ? I.right : ''}</span><span class="grow"><b>${name}</b><small>${l.length ? `${l.length} ${l.length === 1 ? 'Eintrag' : 'Einträge'} · ${n0(x.p)} g Protein` : 'Noch nichts eingetragen'}</small></span>${l.length ? `<b class="kc">${n0(x.kcal)} kcal</b>` : ''}</button><button class="icon-btn" data-act="search" data-meal="${m}" aria-label="Zu ${name} hinzufügen">${I.plus}</button></div>
     ${on ? `<div class="mlist">${l.map((e) => entryRow(e, 'entry')).join('')}</div>` : ''}</section>`; }).join('')}</div>`;
 }
 // Netzdiagramm der Erfassen-Seite: 7 Werte in Prozent vom Tagesziel
-function web(t, g, es) {
+function web(t, g) {
   const ax = ['p', 'c', 's', 'fb', 'sa', 'sf', 'f'], cx = 180, cy = 136, R = 98;
   const at = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 7; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
   const poly = (f) => ax.map((k, i) => at(i, R * f(k)).map((v) => v.toFixed(1)).join(',')).join(' ');
   const q = (k) => pct(t[k], g[k]), val = (k) => Math.min(1.06, q(k) / 100);
-  const miss = ax.filter((k) => es.some((e) => (nOf(e)[k] ?? null) === null));
   const text = ax.map((k, i) => {
     const [x, y] = at(i, R + 13), a = i === 0 || Math.abs(x - cx) < 20 ? 'middle' : x > cx ? 'start' : 'end', dy = i === 0 ? -17 : y > cy + 50 ? 8 : -6;
-    return `<text x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${a}" fill="#b3b3b3" font-size="13" font-weight="600">${k === 'sf' ? 'Ges. Fette' : LBL[k]}<tspan x="${x.toFixed(1)}" dy="18" fill="${LIMIT.includes(k) && q(k) > 100 ? '#f5c451' : '#fff'}" font-size="17" font-weight="800">${n0(q(k))} %${miss.includes(k) ? '*' : ''}</tspan></text>`;
+    return `<text x="${x.toFixed(1)}" y="${(y + dy).toFixed(1)}" text-anchor="${a}" fill="#b3b3b3" font-size="13" font-weight="600">${k === 'sf' ? 'Ges. Fette' : LBL[k]}<tspan x="${x.toFixed(1)}" dy="18" fill="${LIMIT.includes(k) && q(k) > 100 ? '#f5c451' : '#fff'}" font-size="17" font-weight="800">${n0(q(k))} %</tspan></text>`;
   }).join('');
-  return `<div class="web"><svg viewBox="0 4 360 252" role="img" aria-label="Anteil am Tagesziel: ${ax.map((k) => `${LBL[k]} ${n0(q(k))} Prozent`).join(', ')}">
+  return `<div class="web"><svg viewBox="0 -8 360 280" role="img" aria-label="Anteil am Tagesziel: ${ax.map((k) => `${LBL[k]} ${n0(q(k))} Prozent`).join(', ')}">
   ${[1, .75, .5, .25].map((r) => `<polygon points="${poly(() => r)}" fill="${r === 1 ? '#242424' : 'none'}" stroke="${r === 1 ? '#6a6a6a' : '#3e3e3e'}"/>`).join('')}
   ${ax.map((_, i) => { const [x, y] = at(i, R); return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#3e3e3e"/>`; }).join('')}
   <polygon points="${poly(val)}" fill="rgba(255,122,26,.22)" stroke="#ff7a1a" stroke-width="3" stroke-linejoin="round"/>
-  ${ax.map((k, i) => { const [x, y] = at(i, R * val(k)); return `<circle cx="${x}" cy="${y}" r="4" fill="#ff7a1a"/>`; }).join('')}${text}</svg></div>${miss.length ? '<p class="muted tiny">* Bei einzelnen Produkten fehlt die Angabe, der Wert ist eher höher.</p>' : ''}`;
+  ${ax.map((k, i) => { const [x, y] = at(i, R * val(k)); return `<circle cx="${x}" cy="${y}" r="4" fill="#ff7a1a"/>`; }).join('')}${text}</svg></div>`;
 }
-function radar(t, g) {
-  const cx = 180, cy = 212, R = 158, ax = C.NUTS;
-  const pt = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return [cx + Math.cos(a) * R * r, cy + Math.sin(a) * R * r]; };
-  const poly = (f) => ax.map((k, i) => pt(i, f(k)).map((v) => v.toFixed(1)).join(',')).join(' ');
-  const val = (k) => Math.min(1.05, pct(t[k], g[k]) / 100);
-  const pos = [[180, 18, 'middle'], [358, 98, 'end'], [274, 372, 'middle'], [86, 372, 'middle'], [2, 98, 'start']];
-  const alt = ax.map((k) => `${LBL[k]} ${n0(pct(t[k], g[k]))} Prozent`).join(', ');
-  return `<div class="radar"><svg viewBox="0 0 360 400" role="img" aria-label="Anteil am Tagesziel: ${alt}">
-  ${[1, .75, .5, .25].map((r) => `<polygon points="${poly(() => r)}" fill="${r === 1 ? '#242424' : 'none'}" stroke="${r === 1 ? '#6a6a6a' : '#3e3e3e'}"/>`).join('')}
-  ${ax.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, 1)[0]}" y2="${pt(i, 1)[1]}" stroke="#3e3e3e"/>`).join('')}
-  <polygon points="${poly(val)}" fill="rgba(255,122,26,.22)" stroke="#ff7a1a" stroke-width="3.500" stroke-linejoin="round"/>
-  ${ax.map((k, i) => { const [x, y] = pt(i, val(k)); return `<circle cx="${x}" cy="${y}" r="5" fill="#ff7a1a"/>`; }).join('')}
-  ${ax.map((k, i) => { const [x, y, a] = pos[i]; return `<text x="${x}" y="${y}" text-anchor="${a}" fill="#b3b3b3" font-size="15" font-weight="600">${LBL[k]}<tspan x="${x}" dy="22" fill="#fff" font-size="21" font-weight="800">${n0(pct(t[k], g[k]))} %</tspan></text>`; }).join('')}
-  </svg></div>`;
-}
+/* Statistik: Zeitraum wählen, darunter ein Liniendiagramm pro Nährwert */
+const ST = { range: 'week', at: null }; let stat = null;
+const unit = (k) => k === 'kcal' ? 'kcal' : 'g';
 function viewStats() {
-  const es = dayEntries(), t = total(es), g = goals();
-  return dayBar() + radar(t, g) + `<p class="muted small" style="margin:8px 2px 0">Äußerer Ring = 100 % vom Tagesziel. Bei Zucker ist das eine Obergrenze.</p>
-  <h2 class="h-sec">Nährwerte</h2><div class="list">${C.ALL.map((k) => `<div class="item" style="cursor:default"><div class="grow"><b>${LBL[k]}</b></div><div class="r"><b>${fmt(k, t[k])} / ${fmt(k, g[k])} ${k === 'kcal' ? 'kcal' : 'g'}</b></div></div>`).join('')}</div>
-  <h2 class="h-sec">${S.date === today() ? 'Heute gegessen' : 'Gegessen'}</h2>${es.length ? `<div class="list">${es.map((e) => entryRow(e, 'entry')).join('')}</div>` : '<p class="none">Noch nichts eingetragen. Unter „Erfassen“ geht es los.</p>'}`;
+  const by = new Map(), g = goals(), who = C.whoRange(g.kcal);
+  for (const e of S.entries.values()) by.has(e.date) ? by.get(e.date).push(e) : by.set(e.date, [e]);
+  const p = T.period(new Map([...by].map(([k, es]) => [k, total(es)])), ST.range, ST.at || today(), today(), C.ALL);
+  const nav = ST.range === 'all' ? `<div class="day"><span class="d">${p.title}<small>${p.sub}</small></span></div>` : `<div class="day"><button class="icon-btn" data-act="st-move" data-v="-1" aria-label="Zurück" ${p.prev ? '' : 'disabled'}>${I.left}</button><button class="d" data-act="st-now" aria-label="${p.title}, zum aktuellen Zeitraum springen">${p.title}${p.sub ? `<small>${p.sub}</small>` : ''}</button><button class="icon-btn" data-act="st-move" data-v="1" aria-label="Vor" ${p.next ? '' : 'disabled'}>${I.right}</button></div>`;
+  const top = `<div class="seg" role="group" aria-label="Zeitraum">${T.RANGES.map(([k, l]) => `<button data-act="st-range" data-v="${k}" aria-pressed="${k === ST.range}">${l}</button>`).join('')}</div>${nav}`;
+  stat = { p, c: {} };
+  if (!p.inside.length) return top + '<p class="none" style="text-align:center;padding:40px 0">In diesem Zeitraum ist nichts eingetragen.</p>';
+  const rng = (k) => ` · WHO ${n0(who[k][0])}–${n0(who[k][1])} g`;
+  const DEF = [['kcal', 'over', g.kcal, 'Ziel'], ['p', 'under', g.pmin, 'Mindestens', ` · Ziel ${n0(g.p)} g`], ['c', null, g.c, 'Ziel', rng('c')], ['f', null, g.f, 'Ziel', rng('f')], ['s', null, g.s, 'Höchstens'], ['sa', null, g.sa, 'Höchstens'], ['sf', null, g.sf, 'Höchstens'], ['fb', null, g.fb, 'Mindestens']];
+  return top + `<div class="charts">${DEF.map(([k, bad, ref, word, more = '']) => {
+    const max = T.top(Math.max(ref * 1.25, k === 'p' ? g.p * 1.1 : 0, ...p.points.map((x) => x.v ? x.v[k] : 0)), k);
+    stat.c[k] = { max, bad, ref };
+    return `<section class="card ch"><div class="row between"><h2>${LBL[k]}</h2><b class="cv" id="v-${k}"></b></div><div class="row between sub small"><span>${word} ${fmt(k, ref)} ${unit(k)}${more}</span><span id="l-${k}"></span></div>
+    ${T.chart(k, p.points, p.ticks, { ref, bad, max, fmt: n1, name: LBL[k] })}</section>`; }).join('')}</div>`;
+}
+// Wert ablesen: i = Punkt, null = Durchschnitt
+function readout(k, i) {
+  const { p, c } = stat, x = i === null ? p.avg : p.points[i], g = $(`.line[data-k=${k}] .cross`), v = x.v[k], { max, bad, ref } = c[k];
+  $('#v-' + k).textContent = `${fmt(k, v)} ${unit(k)}`;
+  $('#l-' + k).textContent = i === null ? 'Ø pro Tag' : p.monthly ? 'Ø ' + x.label : x.label;
+  g.setAttribute('visibility', i === null ? 'hidden' : 'visible'); g.parentNode.dataset.i = i ?? '';
+  if (i === null) return;
+  const X = T.xAt(i, p.points.length), [l, o] = g.children;
+  l.setAttribute('x1', X); l.setAttribute('x2', X); o.setAttribute('cx', X); o.setAttribute('cy', T.place(v, max));
+  o.setAttribute('fill', !bad ? T.PLAIN : (bad === 'over' ? v > ref : v < ref) ? T.RED : T.GREEN);
+}
+const readAllCharts = (not) => Object.keys(stat?.c || {}).forEach((k) => k !== not && $('#v-' + k) && readout(k, null));
+function point(e) {
+  const el = e.target.closest?.('.line'); if (!el) { if (e.type === 'pointerdown' && S.tab === 'stats') readAllCharts(); return; }
+  if (e.type === 'pointermove' && e.pointerType === 'mouse' ? false : e.type === 'pointermove' && !e.buttons) return;
+  const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 328, ps = stat.p.points; let best = null, d = 1e9;
+  ps.forEach((q, i) => { const z = Math.abs(T.xAt(i, ps.length) - x); if (q.v && z < d) { d = z; best = i; } });
+  if (e.type === 'pointerdown') readAllCharts(el.dataset.k);
+  if (best !== null) readout(el.dataset.k, best);
 }
 const hubRow = (page, ico, t, s) => `<button class="item" data-act="page" data-v="${page}"><div class="ico">${ico}</div><div class="grow"><b>${t}</b><span>${s}</span></div>${chev}</button>`;
 const hubHead = (t) => `<div class="hub-head"><button class="icon-btn" data-act="back" aria-label="Zurück">${I.left}</button><h1 class="h1">${t}</h1></div>`;
@@ -132,15 +150,67 @@ function viewHub() {
     <section class="card"><h3>Produkt-Datenbank</h3><p>${n0(S.products.size)} gespeicherte Produkte. Zum Teilen mit anderen, ohne dein Tagebuch. Beim Import werden bekannte Produkte übersprungen und neue ergänzt.</p><div class="two"><button class="btn" data-act="export" data-v="products">Exportieren</button><button class="btn" data-act="import">Importieren</button></div></section>
     <section class="card"><h3>Meine Daten</h3><p>${n0(S.entries.size)} Tagebuch-Einträge, dazu Ziele und Produkte. Als Sicherung oder für ein neues Handy. Vorhandenes wird beim Import nie überschrieben.</p><div class="two"><button class="btn" data-act="export" data-v="all">Exportieren</button><button class="btn" data-act="import">Importieren</button></div></section>
     <p class="note">Alles liegt nur auf diesem Gerät. Löschst du die Browserdaten oder verlierst das Handy, ist es ohne Export weg.</p></div>`;
+  if (S.page === 'legend') return hubHead('Legende') + legend();
+  if (S.page === 'nerds') return hubHead('Statistiken für Nerds') + nerds();
+  if (S.page?.startsWith('db-')) { const d = DBS()[S.page.slice(3)]; return hubHead(d.name) + `<p class="sub small" style="margin-bottom:10px">${d.info} Tippe einen Eintrag an, um die Rohdaten zu sehen.</p>${d.rows.length > 10 ? '<input class="inp" id="dq" type="search" placeholder="Durchsuchen" aria-label="Datenbank durchsuchen">' : ''}<div id="dlist">${dbList('')}</div>`; }
   if (S.page === 'about') return hubHead('Über die App') + `<div class="stack"><section class="card"><h3>Version ${VERSION}</h3><p>Prototyp. Keine Anmeldung, keine Cloud, kein Tracking.</p></section>
     <section class="card"><h3>Woher die Werte kommen</h3><p>Gescannte Produkte: Open Food Facts (openfoodfacts.org), Lizenz ODbL. Die Angaben stammen von Freiwilligen und können Fehler enthalten. Beim Nachschlagen wird nur der Barcode übertragen.</p><p style="margin-top:8px">Grundliste: gerundete Durchschnittswerte.</p></section>
-    <section class="card"><h3>Wie Tagesziele berechnet werden</h3><p>Grundumsatz nach Mifflin-St. Jeor mal Aktivität. Abnehmen −400 kcal, Muskelaufbau +300 kcal. Protein 1,8 g (Muskelaufbau 2 g) und Fett bis 0,9 g pro kg Körpergewicht, der Rest sind Kohlenhydrate. Ballaststoffe 30 g, Salz höchstens 6 g. Das ist eine Schätzung, kein medizinischer Rat.</p></section></div>`;
+    <section class="card"><h3>Wie Tagesziele berechnet werden</h3><p>Grundumsatz nach Mifflin-St. Jeor mal Aktivität. Abnehmen −400 kcal, Muskelaufbau +300 kcal. Protein 1,8 g (Muskelaufbau 2 g) und Fett bis 0,9 g pro kg Körpergewicht, der Rest sind Kohlenhydrate. </p><p style="margin-top:8px">Grenzen nach WHO (Healthy diet, Januar 2026): Fett 15–30 % der Energie, gesättigte Fette und zugesetzter Zucker je höchstens 10 %, Salz unter 5 g, Ballaststoffe ab 25 g, Protein ab 10 %. Beim Protein liegt der Vorschlag bewusst höher, passend für Sport. Das ist eine Schätzung, kein medizinischer Rat.</p></section></div>`;
   return `<h1 class="h1" style="margin:4px 0 14px">Zentrale</h1><div class="list">
   ${hubRow('goals', I.goal, 'Tagesziele', S.goals ? `${n0(S.goals.kcal)} kcal · ${n0(S.goals.p)} g Protein` : 'Noch nicht festgelegt')}
   ${hubRow('products', I.box, 'Meine Produkte', `${n0(S.products.size)} gespeichert`)}
   ${hubRow('data', I.data, 'Import und Export', 'Datenbank teilen, Daten sichern')}
+  ${hubRow('legend', I.legend, 'Legende', 'Farben und Zeichen erklärt')}
+  ${hubRow('nerds', I.chip, 'Statistiken für Nerds', 'Speicherplatz und Datenbanken')}
   ${hubRow('about', I.info, 'Über die App', 'Version ' + VERSION)}</div>`;
 }
+/* Statistiken für Nerds: Datenbanken und Speicherplatz */
+const DBS = () => ({
+  products: { name: 'Meine Produkte', info: 'Gescannte und selbst angelegte Produkte.', rows: [...S.products.values()].sort((a, b) => a.name.localeCompare(b.name, 'de')).map((p) => [p.name, [p.brand, p.ean].filter(Boolean).join(' · '), p]) },
+  entries: { name: 'Tagebuch', info: 'Alles, was du eingetragen hast, Neuestes zuerst.', rows: [...S.entries.values()].sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at).map((e) => [e.name, `${dayDate(e.date).toLocaleDateString('de-DE')} · ${n1(e.amount)} ${e.unit}`, e]) },
+  meta: { name: 'Einstellungen', info: 'Ziele, Körperdaten und eigene Stückgewichte.', rows: [['Tagesziele', 'goals', S.goals], ['Körperdaten', 'profile', S.profile], ['Stückgewichte', 'portions', Object.keys(S.portions).length ? S.portions : null]].filter((r) => r[2]) },
+  base: { name: 'Grundliste', info: 'Fest eingebaute Lebensmittel mit Durchschnittswerten.', rows: FOODS.map((p) => [p.name, `${n0(p.n.kcal)} kcal pro 100 ${p.unit}`, p]) }
+});
+let dbRows = [];
+function dbList(q) {
+  const l = DBS()[S.page.slice(3)].rows, t = C.norm(q), hit = t ? l.filter((r) => C.norm(r[0] + ' ' + r[1]).includes(t)) : l; dbRows = hit.slice(0, 100);
+  return hit.length ? `<p class="muted small" style="margin:10px 2px 0">${n0(hit.length)} ${hit.length === 1 ? 'Eintrag' : 'Einträge'}${hit.length > 100 ? ', die ersten 100 werden gezeigt' : ''}</p><div class="list">${dbRows.map((r, i) => `<button class="item" data-act="raw" data-v="${i}"><div class="grow"><b>${esc(r[0])}</b><span>${esc(r[1])}</span></div>${chev}</button>`).join('')}</div>` : `<p class="none" style="margin-top:14px">${l.length ? 'Kein Treffer' : 'Diese Datenbank ist noch leer.'}</p>`;
+}
+const size = (b) => b < 1024 ? `${n0(b)} B` : b < 1048576 ? `${n0(b / 1024)} KB` : `${n1(b / 1048576)} MB`;
+const cell = (t, id, s = '') => `<div class="item" style="cursor:default"><div class="grow"><b>${t}</b>${s ? `<span>${s}</span>` : ''}</div><div class="r"><b id="${id}">…</b></div></div>`;
+function nerds() {
+  const d = DBS(), row = (k) => `<button class="item" data-act="page" data-v="db-${k}"><div class="grow"><b>${d[k].name}</b><span>${n0(d[k].rows.length)} ${d[k].rows.length === 1 ? 'Eintrag' : 'Einträge'}</span></div>${chev}</button>`;
+  measure();
+  return `<h2 class="h-sec" style="margin-top:0">Speicherplatz</h2><div class="list">${cell('Diese App', 'n-sum')}${cell('App-Dateien', 'n-app', 'Damit sie offline startet')}${cell('Deine Daten', 'n-data', 'Ungefähr')}${cell('Alle deine Apps zusammen', 'n-all', 'Teilen sich einen Speicher')}${cell('Vor Aufräumen geschützt', 'n-safe', 'Sonst löscht der Browser bei Platznot')}</div>
+  <h2 class="h-sec">5 Datenbanken</h2><p class="sub small" style="margin-top:4px">4 auf dem Handy, 1 online</p>
+  <div class="list">${['products', 'entries', 'meta', 'base'].map(row).join('')}</div>
+  <div class="list"><a class="item" href="https://de.openfoodfacts.org/" target="_blank" rel="noopener noreferrer"><div class="grow"><b>Open Food Facts</b><span>Online, für gescannte Barcodes</span></div><span class="sub small">Öffnen ↗</span></a></div>`;
+}
+async function measure() {
+  const put = (id, t) => { const e = $('#' + id); if (e) e.textContent = t; };
+  // Nur eigene Caches: Alle Apps dieser Adresse teilen sich den Speicher
+  let app = 0; try { for (const c of (await caches.keys()).filter((x) => x.startsWith('kalorien-'))) { const o = await caches.open(c); for (const r of await o.keys()) app += (await (await o.match(r)).blob()).size; } } catch (e) { console.warn('Caches', e); app = null; }
+  const data = new Blob([JSON.stringify([[...S.products.values()], [...S.entries.values()], S.goals, S.profile, S.portions])]).size, est = await navigator.storage?.estimate?.().catch(() => null), safe = await navigator.storage?.persisted?.().catch(() => null);
+  put('n-app', app === null ? 'unbekannt' : size(app)); put('n-data', size(data)); put('n-sum', app === null ? 'unbekannt' : size(app + data));
+  put('n-all', est?.usage === undefined ? 'unbekannt' : size(est.usage)); put('n-safe', safe === null || safe === undefined ? 'unbekannt' : safe ? 'Ja' : 'Nein');
+}
+const legend = () => {
+  const li = (sym, t, d) => `<li><span class="sym">${sym}</span><div><b>${t}</b><p>${d}</p></div></li>`, num = (c, t) => `<b style="color:${c}">${t}</b>`;
+  const line = (c, dash = '') => `<svg viewBox="0 0 36 12"><path d="M2 6h32" stroke="${c}" stroke-width="3" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}"` : ''}/></svg>`, dot = (a, b) => `<svg viewBox="0 0 36 12"><circle cx="18" cy="6" r="4.5" fill="${a}" stroke="${b}" stroke-width="2"/></svg>`;
+  return `<div class="stack"><section class="card"><h3>Netzdiagramm</h3><ul class="leg">
+  ${li(num('#fff', '80 %'), 'Weiße Zahl', 'So viel vom Tagesziel hast du erreicht. Der äußere Ring sind 100 %.')}
+  ${li(num('#f5c451', '120 %'), 'Gelbe Zahl', 'Du liegst über der Obergrenze. Das gibt es bei Zucker, Salz und gesättigten Fetten.')}</ul></section>
+  <section class="card"><h3>Statistik</h3><ul class="leg">
+  ${li(line(T.GREEN), 'Grüne Linie', 'Kalorien: höchstens dein Ziel. Protein: mindestens dein Minimum.')}
+  ${li(line(T.RED), 'Rote Linie', 'Kalorien: über dem Ziel. Protein: unter dem Minimum.')}
+  ${li(line(T.PLAIN), 'Orange Linie', 'Verlauf ohne Bewertung, bei allen anderen Nährwerten.')}
+  ${li(line('#b3b3b3', '4 6'), 'Gestrichelte Linie quer', 'Dein Ziel oder deine Grenze, einstellbar unter Tagesziele.')}
+  ${li(line('#6a6a6a', '1 6'), 'Gepunktete Verbindung', 'Dazwischen liegen Tage ohne Einträge. Sie zählen nicht in den Durchschnitt.')}
+  ${li(dot('#181818', T.GREEN), 'Hohler Punkt', 'Heute, der Tag läuft noch. Er zählt erst ab morgen in den Durchschnitt.')}</ul>
+  <p style="margin-top:12px">Bei Jahr und langen Zeiträumen steht jeder Punkt für den Tagesdurchschnitt eines Monats. Tippe in ein Diagramm, um einzelne Werte abzulesen. Für alle Zeiträume gelten deine aktuellen Ziele.</p></section>
+  <section class="card"><h3>Fehlende Angaben</h3><p>Bei manchen Produkten fehlen einzelne Werte, oft Ballaststoffe oder Salz. Sie zählen dann nicht mit, deine echte Summe ist also eher höher. Ergänzen kannst du sie unter „Meine Produkte“.</p></section>
+  <section class="card"><h3>Zucker</h3><p>Die WHO-Grenze meint zugesetzten Zucker, Honig und Säfte. Die App kennt nur den Gesamtzucker, also auch den aus Obst und Milch. Viel Obst kann die Zahl deshalb gelb machen.</p></section></div>`;
+};
 const opts = (list, v) => list.map(([k, l]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${l}</option>`).join('');
 function goalsPage() {
   const p = S.profile || {}, g = goals();
@@ -152,8 +222,8 @@ function goalsPage() {
   <label class="field span2">Aktivität<select class="inp" name="act">${opts(C.ACT, p.act ?? 1.375)}</select></label>
   <label class="field span2">Ziel<select class="inp" name="aim">${opts(C.AIMS, p.aim ?? 'keep')}</select></label></div>
   <button class="btn full" style="margin-top:14px">Vorschlag berechnen</button><p class="small" id="tdee" style="margin-top:10px" role="status"></p></form>
-  <form class="card" id="goals"><h3>Deine Ziele pro Tag</h3><div class="grid2" style="margin-top:12px">${C.ALL.map((k) => `<label class="field ${k === 'kcal' ? 'span2' : ''}">${LBL[k]} in ${k === 'kcal' ? 'kcal' : 'g'}${LIMIT.includes(k) ? ' (max.)' : ''}<input class="inp" name="${k}" inputmode="decimal" value="${comma(g[k])}"></label>`).join('')}</div>
-  <button class="btn primary full" style="margin-top:14px">Ziele speichern</button></form></div>`;
+  <form class="card" id="goals"><h3>Deine Ziele pro Tag</h3><div class="grid2" style="margin-top:12px">${C.GOALS.map((k) => `<label class="field ${k === 'kcal' ? 'span2' : ''}">${LBL[k]} in ${unit(k)}${LIMIT.includes(k) ? ' (max.)' : ''}<input class="inp" name="${k}" inputmode="decimal" value="${comma(g[k])}"></label>`).join('')}</div>
+  <p class="small" style="margin-top:10px">Unter „Protein mindestens“ wird die Linie in der Statistik rot. Zucker, Salz, gesättigte Fette und Ballaststoffe folgen den WHO-Empfehlungen.</p><button class="btn primary full" style="margin-top:14px">Ziele speichern</button></form></div>`;
 }
 function productList(q) {
   const l = rank([...S.products.values()], q).slice(0, 100);
@@ -167,6 +237,7 @@ function rank(list, q) {
 function render(top) {
   $('#view').innerHTML = S.tab === 'log' ? viewLog() : S.tab === 'stats' ? viewStats() : viewHub();
   document.querySelectorAll('.tab').forEach((b) => b.dataset.v === S.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  if (S.tab === 'stats') readAllCharts();
   if (top) scrollTo(0, 0);
 }
 
@@ -181,7 +252,7 @@ function sheet(html, { tall, onclose } = {}) {
 }
 function hideSheet() { cleanup?.(); cleanup = null; $('#sheet').hidden = true; $('#panel').innerHTML = ''; document.body.style.overflow = ''; if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true }); }
 const closeSheet = () => { if (sheetOpen()) history.back(); };
-addEventListener('popstate', () => { if (sheetOpen()) return hideSheet(); if (S.page) { S.page = null; render(true); } });
+addEventListener('popstate', () => { if (sheetOpen()) return hideSheet(); if (S.page) { S.page = S.page.startsWith('db-') ? 'nerds' : null; render(true); } });
 const head = (t, s = '') => `<div class="sh"><div class="grow"><h2>${esc(t)}</h2>${s ? `<p class="sub small">${s}</p>` : ''}</div><button class="icon-btn" data-act="close" aria-label="Schließen">${I.x}</button></div>`;
 let tt;
 function toast(msg, label, fn) {
@@ -434,7 +505,7 @@ async function importFile(file) {
   let known = 0, badE = 0;
   for (const raw of Array.isArray(j.eintraege) ? j.eintraege : []) { const e = C.cleanEntry(raw); if (!e) badE++; else if (seen.has(e.id)) known++; else { seen.add(e.id); newE.push(e); } }
   let g = null, prof = null;
-  if (!S.goals && j.ziele) { const c = Object.fromEntries(C.NUTS.map((k) => [k, C.num(j.ziele[k])])); for (const k of C.MORE) { const v = C.num(j.ziele[k]); if (v > 0 && v <= 1500) c[k] = v; } if (C.NUTS.every((k) => c[k] > 0 && c[k] <= 20000)) g = c; }
+  if (!S.goals && j.ziele) { const c = Object.fromEntries(C.NUTS.map((k) => [k, C.num(j.ziele[k])])); for (const k of [...C.MORE, 'pmin']) { const v = C.num(j.ziele[k]); if (v > 0 && v <= 1500) c[k] = v; } if (j.ziele.who) c.who = 1; if (C.NUTS.every((k) => c[k] > 0 && c[k] <= 20000)) g = C.whoGoals(c); }
   if (!S.profile && j.profil) prof = cleanProfile(j.profil);
   const po = { ...S.portions };
   for (const [k, v] of Object.entries(j.stueckgewichte || {})) { const x = C.num(v); if (baseMap.has(k) && !po[k] && x > 0 && x <= 5000) po[k] = x; }
@@ -451,11 +522,14 @@ function cleanProfile(p) {
 
 /* ---------- Ereignisse ---------- */
 const A = {
-  tab(b) { const v = b.dataset.v; if (S.page) { S.page = null; history.back(); } S.tab = v; if (S.date > today()) S.date = today(); render(true); },
+  tab(b) { const v = b.dataset.v; if (S.page) { const deep = S.page.startsWith('db-'); S.page = null; history.go(deep ? -2 : -1); } S.tab = v; if (S.date > today()) S.date = today(); render(true); },
   page(b) { S.tab = 'hub'; S.page = b.dataset.v; history.pushState({ page: 1 }, ''); render(true); },
   back() { history.back(); }, close: closeSheet,
   day(b) { const d = shift(S.date, Number(b.dataset.v)); if (d <= today()) { S.date = d; openMeals.clear(); render(); } }, today() { S.date = today(); openMeals.clear(); render(); },
   fold(b) { const m = b.dataset.v; openMeals.has(m) ? openMeals.delete(m) : openMeals.add(m); render(); $(`.mtog[data-v=${m}]`).focus({ preventScroll: true }); },
+  raw(b) { const r = dbRows[b.dataset.v]; sheet(head(r[0], 'Rohdaten') + `<pre class="raw">${esc(JSON.stringify(r[2], null, 2))}</pre>`); },
+  'st-range'(b) { ST.range = b.dataset.v; ST.at = null; render(); $(`.seg [data-v=${ST.range}]`).focus({ preventScroll: true }); },
+  'st-move'(b) { ST.at = T.move(ST.range, ST.at || today(), Number(b.dataset.v)); render(); }, 'st-now'() { ST.at = null; render(); },
   search(b) { ctx.meal = b.dataset.meal || null; openSearch(); },
   scan(b) { if (!b.dataset.keep) ctx.meal = null; openScan(); },
   new(b) { if (!b.dataset.keep) ctx.meal = null; openNew(b.dataset.ean, b.dataset.v); },
@@ -476,7 +550,13 @@ const A = {
   import() { pickFile('.json,.txt,application/json,text/plain', importFile); }
 };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && A[b.dataset.act]) A[b.dataset.act](b); });
-document.addEventListener('input', (e) => { const t = e.target; if (t.id === 'q') hits(t.value); else if (t.id === 'amt') { cur.byCount = false; fromAmount(); } else if (t.id === 'cnt') { if (!cur.w && t.value) { t.value = ''; needWeight(); return; } cur.byCount = true; fromCount(); } else if (t.id === 'pw') fromWeight(); else if (t.id === 'pq') $('#plist').innerHTML = productList(t.value); });
+document.addEventListener('input', (e) => { const t = e.target; if (t.id === 'q') hits(t.value); else if (t.id === 'amt') { cur.byCount = false; fromAmount(); } else if (t.id === 'cnt') { if (!cur.w && t.value) { t.value = ''; needWeight(); return; } cur.byCount = true; fromCount(); } else if (t.id === 'pw') fromWeight(); else if (t.id === 'dq') $('#dlist').innerHTML = dbList(t.value); else if (t.id === 'pq') $('#plist').innerHTML = productList(t.value); });
+document.addEventListener('pointerdown', point); document.addEventListener('pointermove', point);
+document.addEventListener('keydown', (e) => {
+  const el = e.target.closest?.('.line'), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!el || !d) return; e.preventDefault();
+  const l = stat.p.points.map((q, i) => q.v ? i : -1).filter((i) => i >= 0), c = el.dataset.i === '' ? -1 : l.indexOf(Number(el.dataset.i));
+  readout(el.dataset.k, l[c < 0 ? l.length - 1 : Math.max(0, Math.min(l.length - 1, c + d))]);
+});
 document.addEventListener('focusin', (e) => { if (['amt', 'cnt', 'pw'].includes(e.target.id)) e.target.select(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); if (e.key === 'Enter' && ['amt', 'cnt', 'pw'].includes(e.target.id)) saveEntry(); });
 document.addEventListener('submit', async (e) => {
@@ -487,13 +567,14 @@ document.addEventListener('submit', async (e) => {
   if (f.id === 'calc') {
     const p = cleanProfile(d), o = $('#tdee');
     if (!p) { o.className = 'small note bad'; o.textContent = 'Bitte Alter (18–100), Größe (120–230 cm) und Gewicht (35–300 kg) prüfen.'; return; }
-    const r = C.calcGoals(p); for (const k of C.ALL) $(`#goals [name=${k}]`).value = comma(r.goals[k]);
+    const r = C.calcGoals(p); for (const k of C.GOALS) $(`#goals [name=${k}]`).value = comma(r.goals[k]);
     o.className = 'small sub'; o.textContent = `Geschätzter Verbrauch: ${n0(r.tdee)} kcal am Tag. Der Vorschlag steht unten, passe ihn bei Bedarf an und speichere.`;
     try { await write((_, __, me) => me.put(p, 'profile')); S.profile = p; } catch (err) { fail(err); }
   }
   if (f.id === 'goals') {
-    const g = Object.fromEntries(C.ALL.map((k) => [k, C.num(d[k])]));
-    if (!C.ALL.every((k) => g[k] > 0 && g[k] <= (k === 'kcal' ? 10000 : 1500))) return toast('Bitte alle Ziele als Zahl über 0 eintragen');
+    const g = Object.fromEntries(C.GOALS.map((k) => [k, C.num(d[k])]));
+    if (!C.GOALS.every((k) => g[k] > 0 && g[k] <= (k === 'kcal' ? 10000 : 1500))) return toast('Bitte alle Ziele als Zahl über 0 eintragen');
+    if (g.pmin > g.p) return toast('Das Protein-Minimum darf nicht über dem Protein-Ziel liegen'); g.who = 1;
     try { await write((_, __, me) => me.put(g, 'goals')); } catch (err) { return fail(err); }
     S.goals = g; toast('Ziele gespeichert'); history.back();
   }
@@ -510,6 +591,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
     idb = await openDb();
     const [ps, es, g, p, po] = await Promise.all([readAll('products'), readAll('entries'), readMeta('goals'), readMeta('profile'), readMeta('portions')]);
     ps.forEach((x) => S.products.set(x.id, x)); es.forEach((x) => S.entries.set(x.id, x)); S.goals = g || null; S.profile = p || null; S.portions = po || {};
+    if (S.goals && !S.goals.who) { S.goals = C.whoGoals(S.goals); await write((_, __, me) => me.put(S.goals, 'goals')); }
     render(); backfill();
   } catch (e) { console.error(e); $('#view').innerHTML = '<p class="note bad">Der lokale Speicher lässt sich nicht öffnen. Im privaten Modus funktioniert die App nicht.</p>'; }
   navigator.serviceWorker?.register('sw.js').catch((e) => console.error('Service Worker', e));

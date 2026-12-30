@@ -135,19 +135,29 @@ export function sum(entries) {
 }
 
 // Referenzmengen der EU für einen durchschnittlichen Erwachsenen
-export const DEFAULT_GOALS = { kcal: 2000, p: 50, f: 70, c: 260, s: 90 };
-// Ballaststoffe 30 g (DGE), Salz höchstens 6 g, gesättigte Fettsäuren höchstens 20 g je 2000 kcal (EU-Referenzmenge)
-export const moreGoals = (kcal) => ({ fb: 30, sf: Math.round(kcal / 100), sa: 6 });
+// Grenzen nach WHO, Healthy diet (Stand 26.01.2026): freier Zucker und gesättigte Fettsäuren je höchstens 10 % der Energie,
+// Salz unter 5 g, Ballaststoffe ab 25 g, Fett 15–30 %, Kohlenhydrate 45–75 %, Protein ab 10 %. pmin = Protein-Mindestwert.
+export const moreGoals = (kcal) => ({ s: Math.round(kcal * 0.1 / 4), sf: Math.round(kcal * 0.1 / 9), sa: 5, fb: 25, pmin: Math.round(kcal * 0.1 / 4) });
+export const whoRange = (kcal) => ({ f: [kcal * 0.15 / 9, kcal * 0.3 / 9].map(Math.round), c: [kcal * 0.45 / 4, kcal * 0.75 / 4].map(Math.round) });
+export const GOALS = ['kcal', 'p', 'pmin', 'c', 'f', 's', 'sa', 'sf', 'fb'];
+export const DEFAULT_GOALS = { kcal: 2000, p: 50, f: 67, c: 299, ...moreGoals(2000), who: 1 };
+// Vor 0.4.0 gespeicherte Ziele einmalig auf die WHO-Grenzen umstellen. Kalorien und Protein bleiben.
+export function whoGoals(g) {
+  if (g.who) return g;
+  const m = moreGoals(g.kcal), cap = whoRange(g.kcal).f[1], o = { ...g, ...m, pmin: Math.min(g.p, m.pmin), who: 1 };
+  if (g.f > cap) { o.f = cap; o.c = Math.round(g.c + (g.f - cap) * 9 / 4); }
+  return o;
+}
 export const ACT = [[1.2, 'Kaum aktiv, überwiegend sitzend'], [1.375, 'Leicht aktiv, 1–3× Sport pro Woche'], [1.55, 'Aktiv, 3–5× Sport pro Woche'], [1.725, 'Sehr aktiv, fast täglich Sport']];
 export const AIMS = [['cut', 'Abnehmen', -400, 1.8], ['keep', 'Gewicht halten', 0, 1.8], ['bulk', 'Muskelaufbau', 300, 2]]; // kcal, Protein g/kg
-// Mifflin-St.-Jeor-Formel, Protein je nach Ziel, Fett 0,9 g/kg, Rest Kohlenhydrate, Zucker 18 % der Energie (wie EU-Referenzmenge)
+// Mifflin-St.-Jeor-Formel, Protein je nach Ziel, Fett 0,9 g/kg innerhalb von 15–30 % der Energie, Rest Kohlenhydrate
 export function calcGoals({ sex, weight, height, age, act, aim }) {
   const bmr = 10 * weight + 6.25 * height - 5 * age + (sex === 'm' ? 5 : -161);
   const tdee = bmr * act, [, , delta, prot] = AIMS.find((a) => a[0] === aim);
   const floor = sex === 'm' ? 1500 : 1200;
   const kcal = Math.round(Math.max(delta < 0 ? Math.min(floor, tdee) : 0, tdee + delta) / 10) * 10;
-  const p = Math.round(prot * weight), f = Math.round(Math.min(0.9 * weight, kcal * 0.35 / 9));
-  return { tdee: Math.round(tdee), goals: { kcal, p, f, c: Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4)), s: Math.round(kcal * 0.18 / 4), ...moreGoals(kcal) } };
+  const p = Math.round(prot * weight), [lo, hi] = whoRange(kcal).f, f = Math.round(Math.min(hi, Math.max(lo, 0.9 * weight)));
+  return { tdee: Math.round(tdee), goals: { kcal, p, f, c: Math.max(0, Math.round((kcal - 4 * p - 9 * f) / 4)), ...moreGoals(kcal), who: 1 } };
 }
 
 export function buildPrompt(ean) {
