@@ -49,7 +49,7 @@ h1,h2,h3,p{margin:0}
 .banner:focus-visible{outline:2px solid var(--accent)}
 .banner b{display:block}.banner span{font-size:13px;color:var(--ink2)}
 /* Netz */
-.radar{background:#181818;padding:10px 6px}.radar svg{display:block;width:100%;height:auto}
+.radar{background:#181818;border-radius:var(--r);padding:16px 6px 12px;margin:0 -10px}.radar svg{display:block;width:100%;height:auto}
 .h-sec{font-size:20px;letter-spacing:-.3px;margin:26px 0 0;font-weight:800}
 /* Zentrale */
 .hub-head{display:flex;align-items:center;gap:10px;margin:4px 0 14px}.h1{font-size:30px;font-weight:800;letter-spacing:-.6px}
@@ -97,3 +97,6 @@ select.inp{appearance:none;-webkit-appearance:none;padding-right:34px;background
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .acts .btn{padding:0 10px;white-space:nowrap}
 .sheet-panel>.steps{margin-top:20px}
+.steppers{display:grid;gap:8px}
+#cnt{padding-right:92px}.amount #cntL{font-size:14px;top:23px}
+.piece{display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:var(--ink2)}.piece .inp{width:84px;min-height:44px;text-align:center;padding:8px}

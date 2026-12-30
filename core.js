@@ -119,8 +119,10 @@ export function cleanEntry(e) {
   if (!(amount > 0 && amount <= 10000) || !name || !e.n) return null;
   const n = {};
   for (const k of NUTS) { const v = num(e.n[k]); if (v === null && k !== 's') return null; if (v !== null && (v < 0 || v > 950)) return null; n[k] = v; }
-  return { id: e.id, date: e.date, meal: MEALS.some((m) => m[0] === e.meal) ? e.meal : 'sn', pid: text(e.pid, 200), name, brand: text(e.brand, 60), amount, unit: e.unit === 'ml' ? 'ml' : 'g', n, at: num(e.at) || 0 };
+  return { id: e.id, date: e.date, meal: MEALS.some((m) => m[0] === e.meal) ? e.meal : 'sn', pid: text(e.pid, 200), name, brand: text(e.brand, 60), amount, unit: e.unit === 'ml' ? 'ml' : 'g', n, at: num(e.at) || 0, count: num(e.count) > 0 ? num(e.count) : null, piece: text(e.piece, 30) };
 }
+const PL = { Scheibe: 'Scheiben', Portion: 'Portionen', Glas: 'Gläser', Kugel: 'Kugeln', Flasche: 'Flaschen', Dose: 'Dosen', Tasse: 'Tassen', Schale: 'Schalen', Pizza: 'Pizzen', Zehe: 'Zehen', Stange: 'Stangen', Filet: 'Filets', Packung: 'Packungen' };
+export const plural = (l, n) => n === 1 ? l : PL[l] || (/^\d/.test(l) ? '× ' + l : l);
 export const scale = (n, amount) => Object.fromEntries(NUTS.map((k) => [k, (n[k] ?? 0) * amount / 100]));
 export function sum(entries) {
   const t = { kcal: 0, p: 0, f: 0, c: 0, s: 0 };

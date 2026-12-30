@@ -64,6 +64,10 @@ const R = [
 ['Feta',270,16,22.5,0.8,0.8,50,'1 Portion'],['Parmesan',395,33,29,0,0,15,'1 EL'],['Camembert 45 %',285,21,22,0.3,0.3,30,'1 Portion'],
 ['Halloumi',320,22,25,2,1.5,100,'1 Portion'],['Sahne 30 %',290,2.4,30,3.3,3.3,50,'1 Schuss','ml'],['Schmand 24 %',240,2.7,24,3.2,3.2,30,'1 EL'],
 ['Saure Sahne 10 %',115,3.1,10,3.6,3.6,30,'1 EL'],
+['Cheddar',400,25,33,0.5,0.3,30,'1 Scheibe'],['Edamer 40 %',315,26,23.5,0,0,30,'1 Scheibe'],['Butterkäse 50 %',345,21,29,0,0,30,'1 Scheibe'],
+['Tilsiter 45 %',355,26,28,0,0,30,'1 Scheibe'],['Bergkäse 50 %',410,28,33,0,0,30,'1 Scheibe'],['Brie 50 %',330,20,28,0.3,0.3,30,'1 Portion'],
+['Gorgonzola',355,19,31,0.5,0.3,30,'1 Portion'],['Raclettekäse',355,24,29,0,0,30,'1 Scheibe'],['Ziegenfrischkäse',240,12,20,2.5,2.5,25,'1 Portion'],
+['Schmelzkäse',265,13,21,6,5.5,20,'1 Scheibe'],['Reibekäse',365,25,29,1,0.3,30,'1 Handvoll'],['Mascarpone',400,4.5,41,4,4,30,'1 EL'],['Ricotta',150,9,11,3.5,3.5,50,'1 Portion'],
 // Fette, Nüsse
 ['Butter',740,0.7,82,0.7,0.7,10,'1 Portion'],['Margarine',640,0.2,71,0.4,0.3,10,'1 Portion'],['Olivenöl',820,0,91.5,0,0,10,'1 EL','ml'],
 ['Rapsöl',825,0,92,0,0,10,'1 EL','ml'],['Mandeln',600,21,52,5.5,4.4,25,'1 Handvoll'],['Walnüsse',680,15,65,7,2.6,25,'1 Handvoll'],
@@ -75,10 +79,13 @@ const R = [
 ['Nuss-Nougat-Creme',540,6,31,57.5,56,20,'1 EL'],['Vollmilchschokolade',540,7.5,31,57,56,20,'1 Riegel'],['Zartbitterschokolade 70 %',570,8,42,34,29,20,'1 Riegel'],
 ['Gummibärchen',340,6.5,0.3,77,48,25,'1 Handvoll'],['Kartoffelchips',535,6,34,49,2,30,'1 Handvoll'],['Butterkekse',435,8,11,75,22,5,'1 Stück'],
 ['Vanilleeis',200,3.5,10.5,23,21,60,'1 Kugel'],['Käsekuchen',270,8,13,30,21,120,'1 Stück'],
+['Apfelkuchen',230,3,8.5,35,20,130,'1 Stück'],['Marmorkuchen',390,6,20,46,26,70,'1 Stück'],['Schokoladenkuchen',400,6,21,46,32,80,'1 Stück'],
+['Sahnetorte',300,4.5,18,30,22,130,'1 Stück'],['Muffin',390,5.5,20,47,27,75,'1 Stück'],['Donut',410,6,22,47,18,55,'1 Stück'],['Pfannkuchen',200,6.5,8,25,5,100,'1 Stück'],['Waffel',330,6.5,17,37,12,80,'1 Stück'],
 // Soßen
 ['Ketchup',105,1.2,0.1,24,22.5,20,'1 EL'],['Mayonnaise',710,1,78,2,1.7,15,'1 EL'],['Senf, mittelscharf',90,6,4.5,5.5,4,10,'1 TL'],
 ['Sojasoße',70,8.5,0,8,2.5,15,'1 EL','ml'],['Tomaten, passiert',30,1.4,0.2,5,4.3,200,'1 Portion'],['Pesto Basilikum',450,5,45,6,2.5,30,'1 Portion'],
 ['Hummus',270,7,21,11,1,50,'1 Portion'],
+['Aioli',640,1.2,69,3.5,1.5,20,'1 EL'],['Zaziki',115,4,9,4,3.5,50,'1 Portion'],['Guacamole',160,2,15,3,1,40,'1 Portion'],['Kräuterbutter',660,1,72,1.5,1,10,'1 Portion'],['Remoulade',480,1,49,8,6.5,20,'1 EL'],
 // Getränke
 ['Wasser',0,0,0,0,0,250,'1 Glas','ml'],['Kaffee, schwarz',2,0.2,0,0.3,0,150,'1 Tasse','ml'],['Tee, ungesüßt',0,0,0,0,0,250,'1 Tasse','ml'],
 ['Apfelsaft',46,0.1,0.1,11,10.5,200,'1 Glas','ml'],['Orangensaft',44,0.7,0.2,9,8.8,200,'1 Glas','ml'],['Cola',42,0,0,10.6,10.6,330,'1 Dose','ml'],
