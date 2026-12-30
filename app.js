@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.8.4';
+const VERSION = '0.9.0';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -18,6 +18,7 @@ const I = {
   left: svg('<path d="M15 5l-7 7 7 7"/>', 2.2), right: svg('<path d="M9 5l7 7-7 7"/>', 2.2), x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   goal: svg('<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/>'), box: svg('<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>'),
   data: svg('<path d="M7 20V5M3.500 8.500L7 5l3.500 3.500M17 4v15M13.500 15.500L17 19l3.500-3.500"/>'), info: svg('<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.1"/>'),
+  settings: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>'),
   reload: svg('<path d="M20 11a8 8 0 1 0-2.300 5.700M20 4v7h-7"/>'),
   chip: svg('<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v12c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3V6M4.500 12c0 1.700 3.400 3 7.500 3s7.500-1.300 7.500-3"/>'), legend: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>'), copy: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'), torch: svg('<path d="M8 3h8v4l-2 3v11h-4V10L8 7z"/>')
 };
@@ -40,7 +41,7 @@ function write(fn) {
     fn(t.objectStore('products'), t.objectStore('entries'), t.objectStore('meta'));
   });
 }
-const S = { products: new Map(), entries: new Map(), goals: null, profile: null, portions: {}, tab: 'log', page: null, date: dayKey(new Date()) };
+const S = { products: new Map(), entries: new Map(), goals: null, profile: null, portions: {}, settings: null, tab: 'log', page: null, date: dayKey(new Date()) };
 
 function dayKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 const dayDate = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
@@ -73,6 +74,13 @@ const total = (es) => C.sum(es.map((e) => ({ ...e, n: nOf(e) })));
 const fmt = (k, x) => k === 'sa' ? n1(x) : n0(x);
 // Kalorienbalken: bis 90 % grün, bis zum Ziel orange, darüber rot
 const bar = (v, g) => `<div class="track"><i class="${v > g ? 'over' : pct(v, g) >= 90 ? 'near' : ''}" style="width:${Math.min(100, pct(v, g))}%"></i></div>`;
+const barsOn = () => C.BARS.filter((k) => S.settings?.bars?.[k] === true); // ab Werk alle aus
+function nutRow(k, v, g) {
+  const b = C.nutBar(k, v, g), zone = b.min !== null, short = { under: `noch ${n0(b.diff)} g bis Min.`, left: `noch ${n0(b.diff)} g bis Max.`, in: 'im Zielbereich', over: `${n0(b.diff)} g über Max.` }[b.say];
+  return `<div class="nut" role="img" aria-label="${LBL[k]} ${n0(v)} g, ${short.replace('Min.', 'zum Minimum').replace('bis Max.', 'bis zum Maximum').replace('über Max.', 'über dem Maximum')}. ${zone ? `Minimum ${n0(b.min)} g, ` : ''}Maximum ${n0(b.max)} g"><div class="row between"><span><b>${n0(v)} g</b> ${LBL[k]}</span><span class="small sub">${short}</span></div>
+  <div class="pbar"><div class="track">${zone ? `<u style="left:${b.from}%;width:${b.to - b.from}%"></u>` : ''}<i class="${b.color}" style="width:${b.at}%"></i></div>${zone ? `<s style="left:${b.from}%"></s>` : ''}<s style="left:${b.to}%"></s></div>
+  <div class="plab">${zone ? `<span style="right:${100 - b.from}%">Min. ${n0(b.min)}</span>` : ''}<span style="left:${b.to}%">Max. ${n0(b.max)}</span></div></div>`;
+}
 function entryRow(e, act) {
   const x = C.scale(e.n, e.amount);
   return `<button class="item" data-act="${act}" data-v="${esc(e.id)}"><div class="grow"><b>${esc(e.name)}</b><span>${e.count ? n1(e.count) + ' ' + esc(C.plural(e.piece, e.count)) + ' · ' : ''}${n1(e.amount)} ${e.unit}${e.brand ? ' · ' + esc(e.brand) : ''}</span></div>
@@ -80,8 +88,8 @@ function entryRow(e, act) {
 }
 function viewLog() {
   const es = dayEntries(), t = total(es), g = goals(), rest = g.kcal - t.kcal;
-  return dayBar() + `<section class="card sum"><div class="row between" style="align-items:flex-end"><div class="left"><b class="big">${n0(Math.abs(rest))}</b><span class="sub">${rest >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</span></div>
-  <div class="sub small" style="text-align:right">${n0(t.kcal)} gegessen<br>${n0(g.kcal)} Ziel</div></div><div style="margin-top:10px">${bar(t.kcal, g.kcal)}</div>${web(t, g)}</section>
+  return dayBar() + `<section class="card sum" style="--bars:${barsOn().length}"><div class="row between" style="align-items:flex-end"><div class="left"><b class="big">${n0(Math.abs(rest))}</b><span class="sub">${rest >= 0 ? 'kcal übrig' : 'kcal über dem Ziel'}</span></div>
+  <div class="sub small" style="text-align:right">${n0(t.kcal)} gegessen<br>${n0(g.kcal)} Ziel</div></div><div style="margin-top:10px">${bar(t.kcal, g.kcal)}</div>${barsOn().map((k) => nutRow(k, t[k] ?? 0, g)).join('')}${web(t, g)}</section>
   <div class="acts"><button class="btn primary" data-act="scan">${I.scan}Barcode scannen</button><button class="btn" data-act="search">${I.search}Suchen</button><button class="btn" data-act="new">${I.plus}Neues Produkt</button></div>
   ${S.goals ? '' : `<button class="banner" data-act="page" data-v="goals"><div class="grow"><b>Eigene Tagesziele festlegen</b><span>Bis dahin gelten WHO-Richtwerte (2.000 kcal).</span></div>${chev}</button>`}
   <div class="meals">${C.MEALS.map(([m, name]) => {
@@ -163,6 +171,9 @@ function viewHub() {
     <section class="card"><h3>Produkt-Datenbank</h3><p>${n0(S.products.size)} gespeicherte Produkte. Zum Teilen mit anderen, ohne dein Tagebuch. Beim Import werden bekannte Produkte übersprungen und neue ergänzt.</p><div class="two"><button class="btn" data-act="export" data-v="products">Exportieren</button><button class="btn" data-act="import">Importieren</button></div></section>
     <section class="card"><h3>Meine Daten</h3><p>${n0(S.entries.size)} Tagebuch-Einträge, dazu Ziele und Produkte. Als Sicherung oder für ein neues Handy. Vorhandenes wird beim Import nie überschrieben.</p><div class="two"><button class="btn" data-act="export" data-v="all">Exportieren</button><button class="btn" data-act="import">Importieren</button></div></section>
     <p class="note">Alles liegt nur auf diesem Gerät. Löschst du die Browserdaten oder verlierst das Handy, ist es ohne Export weg.</p></div>`;
+  if (S.page === 'settings') return hubHead('Einstellungen') + `<p class="sub small" style="margin-bottom:10px">Leisten beim Erfassen, untereinander unter den Kalorien.</p>
+    <div class="list">${C.BARS.map((k) => { const [lo, hi] = C.barRange(k, goals()); return `<button class="item" role="switch" aria-checked="${barsOn().includes(k)}" data-act="set-bar" data-v="${k}"><div class="grow"><b>${LBL[k]}</b><span>${lo === null ? `Höchstens ${n0(hi)} g` : `Zielbereich ${n0(lo)} bis ${n0(hi)} g`}</span></div><span class="switch" aria-hidden="true"></span></button>`; }).join('')}</div>
+    <p class="foot">Die Werte richten sich nach deinen Tageszielen.</p>`;
   if (S.page === 'legend') return hubHead('Legende') + legend();
   if (S.page === 'nerds') return hubHead('Statistiken für Nerds') + nerds();
   if (S.page?.startsWith('db-')) { const d = DBS()[S.page.slice(3)]; return hubHead(d.name) + `<p class="sub small" style="margin-bottom:10px">${d.info} Tippe einen Eintrag an, um die Rohdaten zu sehen.</p>${d.rows.length > 10 ? '<input class="inp" id="dq" type="search" placeholder="Durchsuchen" aria-label="Datenbank durchsuchen">' : ''}<div id="dlist">${dbList('')}</div>`; }
@@ -171,6 +182,7 @@ function viewHub() {
     <section class="card"><h3>Wie Tagesziele berechnet werden</h3><p>Grundumsatz nach Mifflin-St. Jeor mal Aktivität: von 1,2 ohne Sport bis 1,9 bei mehr als 7 Aktivitäten pro Woche, gleichmäßig verteilt. Gemeint ist ein Alltag, in dem du überwiegend sitzt. Abnehmen −400 kcal, Muskelaufbau +300 kcal. Protein 1,8 g (Muskelaufbau 2 g) und Fett bis 0,9 g pro kg Körpergewicht, der Rest sind Kohlenhydrate.</p><p style="margin-top:8px">Defi-Phase: −400 kcal, 2 g Protein und mindestens 1,6 g pro kg Körpergewicht, damit beim Fettabbau möglichst viel Muskelmasse bleibt. Bei starkem Übergewicht zählt das Gewicht nur bis BMI 30. Voraussetzung ist Krafttraining. Grundlage: Pasiakos 2013, Hector und Phillips 2018, Murphy und Koehler 2021, Refalo 2025.</p><p style="margin-top:8px">Grenzen nach WHO (Healthy diet, Januar 2026): Fett 15–30 % der Energie, gesättigte Fette und zugesetzter Zucker je höchstens 10 %, Salz unter 5 g, Ballaststoffe ab 25 g, Protein ab 10 %. Beim Protein liegt der Vorschlag bewusst höher, passend für Sport. Das ist eine Schätzung, kein medizinischer Rat.</p></section></div>`;
   return `<h1 class="h1" style="margin:4px 0 14px">Zentrale</h1><div class="list">
   ${hubRow('goals', I.goal, 'Tagesziele', S.goals ? `${n0(S.goals.kcal)} kcal · ${n0(S.goals.p)} g Protein` : 'Noch nicht festgelegt')}
+  ${hubRow('settings', I.settings, 'Einstellungen', 'Leisten beim Erfassen')}
   ${hubRow('products', I.box, 'Meine Produkte', `${n0(S.products.size)} gespeichert`)}
   ${hubRow('data', I.data, 'Import und Export', 'Datenbank teilen, Daten sichern')}
   ${hubRow('legend', I.legend, 'Legende', 'Farben und Zeichen erklärt')}
@@ -183,7 +195,7 @@ function viewHub() {
 const DBS = () => ({
   products: { name: 'Meine Produkte', info: 'Gescannte und selbst angelegte Produkte.', rows: [...S.products.values()].sort((a, b) => a.name.localeCompare(b.name, 'de')).map((p) => [p.name, [p.brand, p.ean].filter(Boolean).join(' · '), p]) },
   entries: { name: 'Tagebuch', info: 'Alles, was du eingetragen hast, Neuestes zuerst.', rows: [...S.entries.values()].sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at).map((e) => [e.name, `${dayDate(e.date).toLocaleDateString('de-DE')} · ${n1(e.amount)} ${e.unit}`, e]) },
-  meta: { name: 'Einstellungen', info: 'Ziele, Körperdaten und eigene Stückgewichte.', rows: [['Tagesziele', 'goals', S.goals], ['Körperdaten', 'profile', S.profile], ['Stückgewichte', 'portions', Object.keys(S.portions).length ? S.portions : null]].filter((r) => r[2]) },
+  meta: { name: 'Einstellungen', info: 'Ziele, Körperdaten, Anzeige und eigene Stückgewichte.', rows: [['Tagesziele', 'goals', S.goals], ['Körperdaten', 'profile', S.profile], ['Anzeige', 'settings', S.settings], ['Stückgewichte', 'portions', Object.keys(S.portions).length ? S.portions : null]].filter((r) => r[2]) },
   base: { name: 'Grundliste', info: 'Fest eingebaute Lebensmittel mit Durchschnittswerten.', rows: FOODS.map((p) => [p.name, `${n0(p.n.kcal)} kcal pro 100 ${p.unit}`, p]) }
 });
 let dbRows = [];
@@ -205,7 +217,7 @@ async function measure() {
   const put = (id, t) => { const e = $('#' + id); if (e) e.textContent = t; };
   // Nur eigene Caches: Alle Apps dieser Adresse teilen sich den Speicher
   let app = 0; try { for (const c of (await caches.keys()).filter((x) => x.startsWith('kalorien-'))) { const o = await caches.open(c); for (const r of await o.keys()) app += (await (await o.match(r)).blob()).size; } } catch (e) { console.warn('Caches', e); app = null; }
-  const data = new Blob([JSON.stringify([[...S.products.values()], [...S.entries.values()], S.goals, S.profile, S.portions])]).size, safe = await navigator.storage?.persisted?.().catch(() => null);
+  const data = new Blob([JSON.stringify([[...S.products.values()], [...S.entries.values()], S.goals, S.profile, S.portions, S.settings])]).size, safe = await navigator.storage?.persisted?.().catch(() => null);
   put('n-app', app === null ? 'unbekannt' : size(app)); put('n-data', size(data)); put('n-sum', app === null ? 'unbekannt' : size(app + data));
   put('n-safe', safe === null || safe === undefined ? 'unbekannt' : safe ? 'Ja' : 'Nein');
 }
@@ -214,6 +226,13 @@ const legend = () => {
   const line = (c, dash = '') => `<svg viewBox="0 0 36 12"><path d="M2 6h32" stroke="${c}" stroke-width="3" stroke-linecap="round" ${dash ? `stroke-dasharray="${dash}"` : ''}/></svg>`, dot = (a, b) => `<svg viewBox="0 0 36 12"><circle cx="18" cy="6" r="4.5" fill="${a}" stroke="${b}" stroke-width="2"/></svg>`;
   return `<div class="stack"><section class="card"><h3>Kalorienbalken</h3><ul class="leg">
   ${li(line(T.GREEN), 'Grün', 'Unter 90 % deines Kalorienziels.')}${li(line(T.PLAIN), 'Orange', '90 bis 100 %, du bist fast am Ziel.')}${li(line(T.RED), 'Rot', 'Über deinem Kalorienziel.')}</ul></section>
+  <section class="card"><h3>Protein-Leiste</h3><ul class="leg">
+  ${li(line(T.RED), 'Rot', 'Unter 70 % des Minimums.')}${li(line('#f5c451'), 'Gelb', 'Ab 70 % des Minimums, oder über dem Maximum.')}${li(line(T.GREEN), 'Grün', 'Im Zielbereich.')}
+  ${li(line('#b3b3b3', '4 6'), 'Gestrichelte Striche', 'Links „Protein mindestens“, rechts „Protein“ aus deinen Tageszielen.')}</ul></section>
+  <section class="card"><h3>Leisten für Kohlenhydrate, Fett und Ballaststoffe</h3><ul class="leg">
+  ${li(line(T.GREEN), 'Grün', 'Unter 90 % des Maximums.')}${li(line('#f5c451'), 'Gelb', '90 bis 100 % des Maximums.')}${li(line(T.RED), 'Rot', 'Über dem Maximum.')}
+  ${li(line('#b3b3b3', '4 6'), 'Gestrichelter Strich', 'Das Maximum, also dein Tagesziel.')}</ul>
+  <p style="margin-top:12px">Alle Leisten kannst du unter Einstellungen ein- und ausschalten.</p></section>
   <section class="card"><h3>Netzdiagramm</h3><ul class="leg">
   ${li(num('#fff', '80 %'), 'Weiße Zahl', 'So viel vom Tagesziel hast du erreicht. Der äußere Ring sind 100 %.')}
   ${li(num('#f5c451', '120 %'), 'Gelbe Zahl', 'Du liegst über der Obergrenze. Das gibt es bei Zucker, Salz und gesättigten Fetten.')}</ul></section>
@@ -507,7 +526,7 @@ async function delProduct() {
 function exportData(kind) {
   const products = [...S.products.values()].map(({ id, ...p }) => p);
   const o = { app: 'kalorien-tracker', typ: kind === 'all' ? 'daten' : 'produkte', schema: 1, erstellt: new Date().toISOString(), quelle: 'Enthält Daten von Open Food Facts (openfoodfacts.org), Lizenz ODbL', produkte: products };
-  if (kind === 'all') Object.assign(o, { eintraege: [...S.entries.values()], ziele: S.goals, profil: S.profile, stueckgewichte: S.portions });
+  if (kind === 'all') Object.assign(o, { eintraege: [...S.entries.values()], ziele: S.goals, profil: S.profile, stueckgewichte: S.portions, einstellungen: S.settings });
   return { name: `kalorien-${o.typ}-${today()}`, text: JSON.stringify(o, null, 1) };
 }
 function openExport(kind) {
@@ -531,10 +550,11 @@ async function importFile(file) {
   let g = null, prof = null;
   if (!S.goals && j.ziele) { const c = Object.fromEntries(C.NUTS.map((k) => [k, C.num(j.ziele[k])])); for (const k of [...C.MORE, 'pmin']) { const v = C.num(j.ziele[k]); if (v > 0 && v <= 1500) c[k] = v; } if (j.ziele.who) c.who = 1; if (C.NUTS.every((k) => c[k] > 0 && c[k] <= 20000)) g = C.whoGoals(c); }
   if (!S.profile && j.profil) prof = cleanProfile(j.profil);
+  const se = !S.settings && j.einstellungen?.bars ? { bars: Object.fromEntries(C.BARS.map((k) => [k, j.einstellungen.bars[k] === true])) } : null;
   const po = { ...S.portions };
   for (const [k, v] of Object.entries(j.stueckgewichte || {})) { const x = C.num(v); if (baseMap.has(k) && !po[k] && x > 0 && x <= 5000) po[k] = x; }
-  try { await write((ps, es, me) => { me.put(po, 'portions'); m.add.forEach((p) => ps.put(p)); newE.forEach((e) => es.put(e)); if (g) me.put(g, 'goals'); if (prof) me.put(prof, 'profile'); }); } catch (err) { return fail(err); }
-  m.add.forEach((p) => S.products.set(p.id, p)); newE.forEach((e) => S.entries.set(e.id, e)); if (g) S.goals = g; if (prof) S.profile = prof; S.portions = po;
+  try { await write((ps, es, me) => { me.put(po, 'portions'); m.add.forEach((p) => ps.put(p)); newE.forEach((e) => es.put(e)); if (g) me.put(g, 'goals'); if (prof) me.put(prof, 'profile'); if (se) me.put(se, 'settings'); }); } catch (err) { return fail(err); }
+  m.add.forEach((p) => S.products.set(p.id, p)); newE.forEach((e) => S.entries.set(e.id, e)); if (g) S.goals = g; if (prof) S.profile = prof; if (se) S.settings = se; S.portions = po;
   render();
   const li = (t, v) => `<div class="item" style="cursor:default"><div class="grow"><b>${t}</b></div><div class="r"><b>${n0(v)}</b></div></div>`;
   sheet(head('Import fertig') + `<div class="list">${li('Neue Produkte', m.add.length)}${li('Schon bekannt, übersprungen', m.skipped)}${j.eintraege ? li('Neue Tagebuch-Einträge', newE.length) + li('Einträge schon vorhanden', known) : ''}${m.invalid + badE ? li('Fehlerhaft, nicht übernommen', m.invalid + badE) : ''}</div>${g ? '<p class="sub">Deine Tagesziele wurden übernommen.</p>' : ''}<button class="btn primary full" data-act="close">Fertig</button>`);
@@ -551,6 +571,11 @@ const A = {
   back() { history.back(); }, close: closeSheet,
   day(b) { const d = shift(S.date, Number(b.dataset.v)); if (d <= today()) { S.date = d; openMeals.clear(); render(); } }, today() { S.date = today(); openMeals.clear(); render(); },
   fold(b) { const m = b.dataset.v; openMeals.has(m) ? openMeals.delete(m) : openMeals.add(m); render(); $(`.mtog[data-v=${m}]`).focus({ preventScroll: true }); },
+  async 'set-bar'(b) {
+    const k = b.dataset.v, old = S.settings, on = !barsOn().includes(k), next = { ...old, bars: { ...old?.bars, [k]: on } };
+    S.settings = next; b.setAttribute('aria-checked', on); // nur umschalten, damit der Knopf sichtbar gleitet
+    try { await write((_, __, me) => me.put(next, 'settings')); } catch (err) { S.settings = old; b.setAttribute('aria-checked', !on); fail(err); }
+  },
   reload() { if (!navigator.onLine) return toast('Dafür brauchst du Internet'); location.reload(); },
   raw(b) { const r = dbRows[b.dataset.v]; sheet(head(r[0], 'Rohdaten') + `<pre class="raw">${esc(JSON.stringify(r[2], null, 2))}</pre>${S.page === 'db-products' ? `<div class="corner"><button class="btn del" data-act="del-raw" data-v="${esc(r[2].id)}">Löschen</button></div>` : ''}`); },
   'del-raw'(b) { b.disabled = true; form = { edit: b.dataset.v }; delProduct(); },
@@ -630,8 +655,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && to
   net(); history.replaceState(null, '');
   try {
     idb = await openDb();
-    const [ps, es, g, p, po] = await Promise.all([readAll('products'), readAll('entries'), readMeta('goals'), readMeta('profile'), readMeta('portions')]);
-    ps.forEach((x) => S.products.set(x.id, x)); es.forEach((x) => S.entries.set(x.id, x)); S.goals = g || null; S.profile = p || null; S.portions = po || {};
+    const [ps, es, g, p, po, se] = await Promise.all([readAll('products'), readAll('entries'), readMeta('goals'), readMeta('profile'), readMeta('portions'), readMeta('settings')]);
+    ps.forEach((x) => S.products.set(x.id, x)); es.forEach((x) => S.entries.set(x.id, x)); S.goals = g || null; S.profile = p || null; S.portions = po || {}; S.settings = se || null;
     if (S.goals && !S.goals.who) { S.goals = C.whoGoals(S.goals); await write((_, __, me) => me.put(S.goals, 'goals')); }
     render(); backfill();
   } catch (e) { console.error(e); $('#view').innerHTML = '<p class="note bad">Der lokale Speicher lässt sich nicht öffnen. Im privaten Modus funktioniert die App nicht.</p>'; }
