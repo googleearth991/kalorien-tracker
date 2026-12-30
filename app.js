@@ -5,7 +5,7 @@ import * as Z from './animals.js';
 import { matchScore } from './search.js';
 import { loadZx, readFrame, readPhoto, voter } from './scan.js';
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const nf0 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 0 }), nf1 = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
@@ -126,13 +126,13 @@ function viewStats() {
     ${T.chart(k, p.points, p.ticks, { ref, bad, max, fmt: n1, name: LBL[k] })}</section>`; }).join('')}</div>${zoo(p, kg)}`;
 }
 const eaten = (kg) => { const id = Z.FOR[ST.range], k = Z.KINDS[id], n = kg / k.kg, num = n < 0.1 ? n.toLocaleString('de-DE', { maximumSignificantDigits: 2 }) : n1(n); return { id, k, num, name: num === '1' ? k.one : k.many }; };
-// Gegessenes Gewicht in Tieren, darunter der Anteil an einem Elefanten. Bei Gesamt stehen nur Elefanten.
+// Gegessenes Gewicht in Tieren, darunter der Anteil an einem Bison. Bei Gesamt stehen nur Bisons.
 function zoo(p, kg) {
-  const { id, k, num } = eaten(kg), n = kg / k.kg, sig = (x) => x.toLocaleString('de-DE', { maximumSignificantDigits: 2 });
+  const { id, k, num } = eaten(kg), n = kg / k.kg, sig = (x) => x.toLocaleString('de-DE', { maximumSignificantDigits: 2 }), pct = (x) => x < 100 ? sig(x) : n0(x);
   const now = p.to >= today();
   const when = ST.range === 'all' ? 'insgesamt' : ST.range === 'week' ? (now ? 'diese Woche' : p.title.startsWith('Letzte') ? 'letzte Woche' : `in ${p.title}`) : ST.range === 'month' ? (now ? 'diesen Monat' : `im ${p.title}`) : now ? 'dieses Jahr' : `im Jahr ${p.title}`;
-  return `<section class="card zoo" id="zoo"><h2>Du hast ${when} ${num} ${num === '1' ? k.one : k.many} gegessen</h2><p class="small">${kg < 10 ? n1(kg) : n0(kg)} kg Essen und Trinken${id === 'elephant' && n < 1 ? `, das sind ${sig(n * 100)} % von einem Elefanten` : ''}</p>${id === 'elephant' ? '' : `${Z.herd(id, n)}
-  <h2>Das entspricht ${sig(kg / Z.KINDS.elephant.kg * 100)} % von einem Elefanten</h2>`}${Z.elephants(kg / Z.KINDS.elephant.kg)}</section>`;
+  return `<section class="card zoo" id="zoo"><h2>Du hast ${when} ${num} ${num === '1' ? k.one : k.many} gegessen</h2><p class="small">${kg < 10 ? n1(kg) : n0(kg)} kg Essen und Trinken${id === 'bison' && n < 1 ? `, das sind ${sig(n * 100)} % von einem Bison` : ''}</p>${id === 'bison' ? '' : `${Z.herd(id, n)}
+  <h2>Das entspricht ${pct(kg / Z.KINDS.bison.kg * 100)} % von einem Bison</h2>`}${Z.bisons(kg / Z.KINDS.bison.kg)}</section>`;
 }
 // Wert ablesen: i = Punkt, null = Durchschnitt
 function readout(k, i) {
@@ -227,7 +227,7 @@ const legend = () => {
   ${li(Z.icon('hare'), 'Feldhase, etwa 4 kg', 'Vergleich für die Woche.')}
   ${li(Z.icon('beaver'), 'Biber, etwa 20 kg', 'Vergleich für den Monat.')}
   ${li(Z.icon('bear'), 'Braunbär, etwa 200 kg', 'Vergleich für das Jahr.')}
-  ${li(Z.icon('elephant'), 'Elefant, etwa 6 Tonnen', 'Große Referenz in jedem Zeitraum, bei Gesamt das einzige Tier.')}
+  ${li(Z.icon('bison'), 'Amerikanisches Bison, etwa 1 Tonne', 'Große Referenz in jedem Zeitraum, bei Gesamt das einzige Tier.')}
   </ul><p style="margin-top:14px">Sehr kleine Anteile sind etwas breiter gezeichnet, damit du sie siehst. Es gilt die Zahl darüber.</p></section>
   <section class="card"><h3>Fehlende Angaben</h3><p>Bei manchen Produkten fehlen einzelne Werte, oft Ballaststoffe oder Salz. Sie zählen dann nicht mit, deine echte Summe ist also eher höher. Ergänzen kannst du sie unter „Meine Produkte“.</p></section>
   <section class="card"><h3>Zucker</h3><p>Die WHO-Grenze meint zugesetzten Zucker, Honig und Säfte. Die App kennt nur den Gesamtzucker, also auch den aus Obst und Milch. Viel Obst kann die Zahl deshalb gelb machen.</p></section></div>`;
@@ -581,6 +581,20 @@ document.addEventListener('keydown', (e) => {
   const l = stat.p.points.map((q, i) => q.v ? i : -1).filter((i) => i >= 0), c = el.dataset.i === '' ? -1 : l.indexOf(Number(el.dataset.i));
   readout(el.dataset.k, l[c < 0 ? l.length - 1 : Math.max(0, Math.min(l.length - 1, c + d))]);
 });
+// Handy-Tastatur: Der Dialog bleibt im sichtbaren Bereich. Passt der Speichern-Knopf mit dem Feld hinein, rutscht er mit ins Bild.
+function reveal() {
+  const f = document.activeElement, p = f?.closest?.('.sheet-panel'); if (!p || !f.matches('input,textarea')) return;
+  const box = f.closest('.scroll') || p, b = [...p.querySelectorAll('.btn.primary')].find((x) => f.compareDocumentPosition(x) & 4 && x.offsetParent);
+  const near = b && b.getBoundingClientRect().bottom - (f.closest('.field') || f).getBoundingClientRect().top < box.clientHeight - 32;
+  (near ? b : f).scrollIntoView({ block: 'nearest' });
+}
+function keyboard() {
+  const v = window.visualViewport, st = $('#sheet').style, kb = v.scale > 1.05 ? 0 : innerHeight - v.height - v.offsetTop, open = kb > 80 || (v.offsetTop > 0 && v.scale <= 1.05);
+  st.paddingBottom = open ? Math.max(0, kb) + 'px' : ''; st.paddingTop = open ? v.offsetTop + 'px' : '';
+}
+window.visualViewport?.addEventListener('resize', () => { keyboard(); reveal(); });
+window.visualViewport?.addEventListener('scroll', keyboard);
+document.addEventListener('focusin', () => setTimeout(reveal, 60));
 document.addEventListener('focusin', (e) => { if (['amt', 'cnt', 'pw'].includes(e.target.id)) e.target.select(); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheet(); if (e.key === 'Enter' && ['amt', 'cnt', 'pw'].includes(e.target.id)) saveEntry(); });
 document.addEventListener('submit', async (e) => {
